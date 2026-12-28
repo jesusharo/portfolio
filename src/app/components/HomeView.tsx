@@ -14,7 +14,7 @@ const PROJECT_GAP = 12;
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="select-none text-center text-[0.8rem] font-semibold uppercase tracking-[0.22em] text-white/60">
+    <h2 className="select-none text-[0.8rem] font-semibold uppercase tracking-[0.22em] text-white/60">
       {children}
     </h2>
   );
@@ -51,10 +51,16 @@ export default function HomeView() {
   return (
     <PageTransition>
       <div className="absolute inset-0 overflow-y-auto overscroll-contain">
-        <main className="mx-auto flex min-h-full w-full max-w-[1100px] flex-col items-center justify-center gap-10 px-5 pb-32 pt-16 md:gap-9 md:px-[88px] md:py-6">
+        <main className="flex min-h-full w-full justify-center px-5 pb-32 pt-16 md:px-[88px] md:py-6">
+          {/* One column, centered on the page: everything inside shares its left edge.
+              It fits two project cards on phones, three on tablets, then the editor's column count. */}
+          <div
+            className="flex w-full max-w-[440px] flex-col justify-center gap-10 md:max-w-[576px] md:gap-9 min-[59.25rem]:max-w-[var(--home-width)]"
+            style={{ '--home-width': `${Math.max(projects_grid_columns, 4) * (PROJECT_TILE + PROJECT_GAP) - PROJECT_GAP}px` } as CSSProperties}
+          >
           {intro.visible && (intro.name || role || tagline) && (
             <motion.header
-              className="flex flex-col items-center text-center"
+              className="flex flex-col items-start text-left"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: 'easeOut' }}
@@ -74,10 +80,9 @@ export default function HomeView() {
           )}
 
           {showCases && (
-            <section className="flex w-full flex-col items-center gap-5" aria-label={t('caseStudies')}>
+            <section className="flex w-full flex-col gap-4" aria-label={t('caseStudies')}>
               <SectionTitle>{t('caseStudies')}</SectionTitle>
-              {/* Two per row, as wide as the project rows below (three cards, then four). */}
-              <div className="flex w-full max-w-[332px] flex-wrap justify-center gap-3 md:max-w-[576px] min-[59.25rem]:max-w-[772px]">
+              <div className="flex w-full flex-wrap gap-3">
                 {cases.map((project, index) => (
                   <div key={project.id} className="w-full md:w-[calc((100%-0.75rem)/2)]">
                     <LauncherTile
@@ -94,10 +99,10 @@ export default function HomeView() {
           )}
 
           {projects.length > 0 && (
-            <section className="flex w-full flex-col items-center gap-5" aria-label={t('selectedProjects')}>
+            <section className="flex w-full flex-col gap-4" aria-label={t('selectedProjects')}>
               <SectionTitle>{t('selectedProjects')}</SectionTitle>
               <div
-                className="flex w-full max-w-[332px] flex-wrap justify-center gap-3 md:max-w-[var(--projects-width)]"
+                className="flex w-full flex-wrap gap-3 md:max-w-[var(--projects-width)]"
                 style={{ '--projects-width': `${projects_grid_columns * (PROJECT_TILE + PROJECT_GAP) - PROJECT_GAP}px` } as CSSProperties}
               >
                 {projects.map((project, index) => (
@@ -108,6 +113,7 @@ export default function HomeView() {
               </div>
             </section>
           )}
+          </div>
         </main>
       </div>
     </PageTransition>
