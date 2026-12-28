@@ -84,9 +84,10 @@ export default function HomeView() {
           {showCases && (
             <section className="flex w-full flex-col gap-4" aria-label={t('caseStudies')}>
               <SectionTitle>{t('caseStudies')}</SectionTitle>
+              {/* Two per row; exactly three share one row so none is left alone. */}
               <div className="flex w-full flex-wrap gap-3">
                 {cases.map((project, index) => (
-                  <div key={project.id} className="w-full md:w-[calc((100%-0.75rem)/2)]">
+                  <div key={project.id} className={`w-full ${cases.length === 3 ? 'md:w-[calc((100%-1.5rem)/3)]' : 'md:w-[calc((100%-0.75rem)/2)]'}`}>
                     <LauncherTile
                       project={project}
                       index={index}
