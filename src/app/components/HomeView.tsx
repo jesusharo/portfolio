@@ -67,10 +67,10 @@ export default function HomeView() {
               transition={{ duration: 0.6, ease: 'easeOut' }}
             >
               {intro.name && (
-                <h1 className="text-[1rem] font-normal leading-snug text-[#d25d5f] md:text-[1.05rem]">{intro.name}</h1>
+                <h1 className="text-[1rem] font-normal leading-snug text-white md:text-[1.05rem]">{intro.name}</h1>
               )}
               {role && (
-                <p className="text-balance text-[1.25rem] font-normal leading-snug text-white md:text-[1.45rem]">{role}</p>
+                <p className="text-balance text-[1.25rem] font-normal leading-snug text-[#d25d5f] md:text-[1.45rem]">{role}</p>
               )}
               {tagline && (
                 <p className="mt-1 max-w-[34rem] text-balance text-[1rem] leading-normal text-white/50 md:text-[1.05rem]">{tagline}</p>
