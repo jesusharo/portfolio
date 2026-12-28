@@ -34,6 +34,8 @@ export function logout() {
 export interface HomeIntro {
   visible: boolean;
   name: string;
+  title: string;
+  title_es: string;
   role: string;
   role_es: string;
   tagline: string;

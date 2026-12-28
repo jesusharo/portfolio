@@ -22,6 +22,8 @@ test('home intro falls back to defaults but respects empty lines and visibility'
   assert.equal(intro.tagline, '');
   assert.equal(intro.role, 'Designer');
   assert.equal(intro.name, DEFAULT_HOME_INTRO.name);
+  assert.equal(intro.title, 'Workbook');
+  assert.equal(normalizeHomeIntro({ title: '' }).title, '');
 });
 
 test('seeded case studies survive sanitizing unchanged', () => {

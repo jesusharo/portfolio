@@ -45,6 +45,7 @@ export default function HomeView() {
   if (!ready) return null;
 
   const showCases = case_studies_visible && cases.length > 0;
+  const title = localized(intro, 'title', language);
   const role = localized(intro, 'role', language);
   const tagline = localized(intro, 'tagline', language);
 
@@ -58,7 +59,7 @@ export default function HomeView() {
             className="flex w-full max-w-[440px] flex-col justify-center gap-10 md:max-w-[576px] md:gap-9 min-[59.25rem]:max-w-[var(--home-width)]"
             style={{ '--home-width': `${Math.max(projects_grid_columns, 4) * (PROJECT_TILE + PROJECT_GAP) - PROJECT_GAP}px` } as CSSProperties}
           >
-          {intro.visible && (intro.name || role || tagline) && (
+          {intro.visible && (intro.name || title || role || tagline) && (
             <motion.header
               className="flex flex-col items-start text-left"
               initial={{ opacity: 0, y: 10 }}
@@ -69,12 +70,15 @@ export default function HomeView() {
                 {intro.name && (
                   <span className="text-[1.25rem] font-normal leading-snug text-[#d25d5f] md:text-[1.45rem]">{intro.name}</span>
                 )}
-                {role && (
-                  <span className="text-balance text-[2.1rem] font-bold leading-[1.1] tracking-[-0.015em] text-white md:text-[2.75rem]">{role}</span>
+                {title && (
+                  <span className="text-balance text-[2.1rem] font-bold leading-[1.1] tracking-[-0.015em] text-white md:text-[2.75rem]">{title}</span>
                 )}
               </h1>
+              {role && (
+                <p className="mt-3 text-balance text-[1.25rem] font-normal leading-snug text-white md:text-[1.45rem]">{role}</p>
+              )}
               {tagline && (
-                <p className="mt-3 max-w-[34rem] text-balance text-[1rem] leading-normal text-white/50 md:text-[1.05rem]">{tagline}</p>
+                <p className="mt-1 max-w-[34rem] text-balance text-[1rem] leading-normal text-white/50 md:text-[1.05rem]">{tagline}</p>
               )}
             </motion.header>
           )}

@@ -186,6 +186,7 @@ export default function GeneralEditor() {
             </div>
             {([
               ['name', 'Name'],
+              [introLanguage === 'es' ? 'title_es' : 'title', 'Title'],
               [introLanguage === 'es' ? 'role_es' : 'role', 'Role'],
               [introLanguage === 'es' ? 'tagline_es' : 'tagline', 'Tagline'],
             ] as const).map(([field, label]) => (
