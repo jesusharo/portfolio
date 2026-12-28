@@ -67,14 +67,14 @@ export default function HomeView() {
             >
               <h1 className="flex flex-col">
                 {intro.name && (
-                  <span className="text-[1.25rem] font-normal leading-snug text-white/65 md:text-[1.45rem]">{intro.name}</span>
+                  <span className="text-[1.25rem] font-normal leading-snug text-[#d25d5f] md:text-[1.45rem]">{intro.name}</span>
                 )}
                 {role && (
                   <span className="text-balance text-[2.1rem] font-bold leading-[1.1] tracking-[-0.015em] text-white md:text-[2.75rem]">{role}</span>
                 )}
               </h1>
               {tagline && (
-                <p className="mt-3 max-w-[34rem] text-balance text-[1rem] leading-normal text-white/65 md:text-[1.05rem]">{tagline}</p>
+                <p className="mt-3 max-w-[34rem] text-balance text-[1rem] leading-normal text-white/50 md:text-[1.05rem]">{tagline}</p>
               )}
             </motion.header>
           )}
