@@ -47,7 +47,8 @@ function RootInner() {
 
   const isDetailRoute = /^\/(projects|cases)\/.+/.test(location.pathname);
   const isReviewRoute = location.pathname.startsWith('/review/');
-  const listPath = location.pathname.startsWith('/cases') ? '/cases' : '/projects';
+  // Close returns to where the project was opened from; case studies live in the home.
+  const listPath = location.state?.from ?? (location.pathname.startsWith('/cases') ? '/' : '/projects');
 
   // Clear background when leaving detail pages
   useEffect(() => {

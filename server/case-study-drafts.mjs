@@ -1,0 +1,101 @@
+/** First version of the two opening case studies. Once seeded, edit them in the editor. */
+
+const text = (id, title, title_es, paragraphs, paragraphs_es) => {
+  const html = (heading, body) => `<h2>${heading}</h2>${body.map(p => `<p>${p}</p>`).join('')}`;
+  return { id, type: 'richtext', html: html(title, paragraphs), html_es: html(title_es, paragraphs_es) };
+};
+const item = (id, label, label_es, value, value_es = value) => ({ id, label, label_es, value, value_es });
+
+export const caseStudyDrafts = [
+  {
+    id: 'next-access-control-mt86knh8',
+    name: 'NEXT',
+    sort_order: 0,
+    subtitle: 'Access model for a fleet and asset management platform',
+    subtitle_es: 'Modelo de acceso para una plataforma de gestión de flotas y activos',
+    home_label: 'Complex systems',
+    home_label_es: 'Sistemas complejos',
+    background_color: '#2f5c94',
+    accent_color: '#14253b',
+    description_alignment: 'left',
+    description: 'NEXT is the telematics and IoT platform Numaris builds to manage fleets and assets. I designed an access model where a small set of profiles combines to cover many permission and visibility needs.',
+    description_es: 'NEXT es la plataforma de telemática e IoT de Numaris para gestionar flotas y activos. Diseñé un modelo de acceso en el que pocos perfiles se combinan para cubrir muchas necesidades de permisos y visibilidad.',
+    content_blocks: [
+      { id: 'next-facts', type: 'facts', items: [
+        item('role', 'Role', 'Rol', 'Senior Product Designer (AI)', 'Diseñador sénior de producto (IA)'),
+        item('company', 'Company', 'Empresa', 'Numaris'),
+        item('period', 'Period', 'Periodo', 'Oct 2025 – Aug 2026', 'Oct 2025 – Ago 2026'),
+        item('scope', 'Scope', 'Alcance', 'Functional scope, PRDs, user stories, prototypes', 'Alcance funcional, PRD, historias de usuario, prototipos'),
+      ] },
+      text('next-problem', 'The problem', 'El problema',
+        ['In legacy systems, every new combination of permissions tends to become a new profile. The list keeps growing and gets harder to manage.'],
+        ['En los sistemas heredados, cada nueva combinación de permisos suele convertirse en un perfil nuevo. La lista no deja de crecer y cada vez es más difícil de administrar.']),
+      { id: 'next-decision', type: 'callout',
+        text: 'Instead of adding a profile for every case, I designed access around relationships.',
+        text_es: 'En lugar de agregar un perfil para cada caso, diseñé el acceso a partir de relaciones.' },
+      text('next-solution', 'The access model', 'El modelo de acceso',
+        ['I defined a lean set of core profiles, up to 10, that combine dynamically. The combination determines what a person can do and what they can see, so new needs are solved by combining profiles rather than creating them.'],
+        ['Definí un conjunto reducido de perfiles principales, hasta 10, que se combinan dinámicamente. La combinación determina qué puede hacer y qué puede ver cada persona, así que las nuevas necesidades se resuelven combinando perfiles en lugar de crear más.']),
+      text('next-process', 'From idea to working version', 'De la idea a una versión funcional',
+        ['I built functional prototypes with Replit and AI tools on top of the platform’s existing design system. Stakeholders reviewed something that worked, not static screens, and front-end and back-end engineers built directly from it.'],
+        ['Construí prototipos funcionales con Replit y herramientas de IA sobre el sistema de diseño de la plataforma. Las partes interesadas revisaron algo que funcionaba, no pantallas estáticas, y los equipos de front-end y back-end construyeron a partir de ahí.']),
+      text('next-results', 'My work on NEXT in numbers', 'Mi trabajo en NEXT en números', [], []),
+      { id: 'next-metrics', type: 'metrics', items: [
+        item('profiles', 'core profiles at most in the access model', 'perfiles principales como máximo en el modelo de acceso', '10'),
+        item('days', 'days to a first working version of a feature', 'días para tener una primera versión funcional', '2–4'),
+        item('modules', 'modules with scope, PRDs and user stories', 'módulos con alcance, PRD e historias de usuario', '20+'),
+      ] },
+    ],
+  },
+  {
+    id: 'cymatic-playbooks-mt86il27',
+    name: 'Cymatic',
+    sort_order: 1,
+    subtitle: 'Onboarding, settings and playbooks for a security platform',
+    subtitle_es: 'Onboarding, configuración y playbooks para una plataforma de seguridad',
+    home_label: 'Technical UX',
+    home_label_es: 'UX técnico',
+    description_alignment: 'left',
+    hero_image: '/api/images/bb33c2c0-fc3c-43a2-b9d9-17065362ddf0',
+    hero_foreground_image: '/api/images/83421fa0-9b07-4056-8483-132b189f3bc4',
+    description: 'Cymatic was a client-side security platform that protected web applications from threats like credential attacks and bots. I made a technical product something people could set up and configure on their own.',
+    description_es: 'Cymatic era una plataforma de seguridad del lado del cliente que protegía aplicaciones web de amenazas como ataques de credenciales y bots. Convertí un producto técnico en algo que las personas podían instalar y configurar por su cuenta.',
+    content_blocks: [
+      { id: 'cym-facts', type: 'facts', items: [
+        item('role', 'Role', 'Rol', 'Product Designer', 'Diseñador de producto'),
+        item('company', 'Company', 'Empresa', 'Cymatic.io'),
+        item('period', 'Period', 'Periodo', 'Jan 2021 – Sept 2022', 'Ene 2021 – Sept 2022'),
+        item('scope', 'Scope', 'Alcance', 'Information architecture, UX/UI, design system', 'Arquitectura de información, UX/UI, sistema de diseño'),
+      ] },
+      text('cym-problem', 'The problem', 'El problema',
+        ['Installing Cymatic took a week and partial developer support. The product also lacked notifications, collaboration, and a way to create custom plays and playbooks.',
+         'I audited the structure of the entire product and interviewed stakeholders to understand its value proposition and its end users.'],
+        ['Instalar Cymatic tomaba una semana y requería apoyo parcial de desarrollo. Al producto también le faltaban notificaciones, colaboración y una forma de crear plays y playbooks personalizados.',
+         'Audité la estructura de todo el producto y entrevisté a las partes interesadas para entender su propuesta de valor y a sus usuarios finales.']),
+      text('cym-onboarding', 'A setup people finish alone', 'Una instalación que se termina sin ayuda',
+        ['I redesigned account creation and proposed a getting started screen that shows what is already protected and what comes next. Setup became a self-guided flow for non-technical users.'],
+        ['Rediseñé la creación de cuentas y propuse una pantalla de inicio que muestra qué está protegido y qué sigue. La instalación se convirtió en un flujo autoguiado para usuarios no técnicos.']),
+      { id: 'cym-start', type: 'image', url: '/api/images/5caa9f3f-7d69-47ba-8910-e6b600799b1c',
+        caption: 'Getting started: each step shows its status and the features it activates',
+        caption_es: 'Primeros pasos: cada paso muestra su estado y las funciones que activa' },
+      text('cym-settings', 'Settings that make sense', 'Una configuración que se entiende',
+        ['Settings kept growing with the product. I analyzed everything the section held and ran card-sorting sessions with the team. We ended up with three groups: General, Protection and Client-side helpers.'],
+        ['La configuración crecía junto con el producto. Analicé todo lo que contenía la sección e hice sesiones de card sorting con el equipo. Terminamos con tres grupos: General, Protection y Client-side helpers.']),
+      { id: 'cym-settings-img', type: 'carousel', visible_count: 1, images: [
+        { id: 'cym-s1', url: '/api/images/4f7bc163-fad0-4978-97bb-881c4a22bc8e', caption: 'General: client-side storage', caption_es: 'General: almacenamiento del lado del cliente' },
+        { id: 'cym-s2', url: '/api/images/400f104e-1009-43d9-b0c5-1d661aa899f9', caption: 'Protection: credential defense', caption_es: 'Protection: defensa de credenciales' },
+        { id: 'cym-s3', url: '/api/images/f9c0a6a4-0eb3-4772-a3a2-3fd8d797d47c', caption: 'Protection: geospatial restrictions', caption_es: 'Protection: restricciones geoespaciales' },
+      ] },
+      text('cym-playbooks', 'Playbooks', 'Playbooks',
+        ['I designed a customizable playbook feature that turns a team’s response to risk into explicit rules and workflows.'],
+        ['Diseñé una función de playbooks personalizables que convierte la respuesta de un equipo ante un riesgo en reglas y flujos de trabajo explícitos.']),
+      text('cym-results', 'Results', 'Resultados',
+        ['The new setup helped grow the client base, and the new information architecture let the product serve larger organizations like Universal Media Group and the University of Oklahoma.'],
+        ['La nueva instalación ayudó a aumentar la base de clientes, y la nueva arquitectura de información permitió atender a organizaciones más grandes, como Universal Media Group y la University of Oklahoma.']),
+      { id: 'cym-metrics', type: 'metrics', items: [
+        item('before', 'to install, with developer support, before', 'para instalar, con apoyo de desarrollo, antes', '1 week', '1 semana'),
+        item('after', 'to set up alone, after', 'para configurarlo sin ayuda, después', '10–20 min'),
+      ] },
+    ],
+  },
+];

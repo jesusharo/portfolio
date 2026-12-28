@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import { query } from '../db.mjs';
+import { normalizeHomeIntro } from '../home-intro.mjs';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
@@ -39,7 +40,7 @@ router.get('/', async (_req, res) => {
   try {
     const result = await query(
       `SELECT favicon_url, case_studies_visible, agent_visible,
-              projects_grid_columns, case_studies_grid_columns
+              projects_grid_columns, case_studies_grid_columns, home_intro
        FROM site_settings WHERE id = 1`
     );
     res.json({
@@ -48,6 +49,7 @@ router.get('/', async (_req, res) => {
       agent_visible: result.rows[0]?.agent_visible ?? true,
       projects_grid_columns: result.rows[0]?.projects_grid_columns ?? 4,
       case_studies_grid_columns: result.rows[0]?.case_studies_grid_columns ?? 4,
+      home_intro: normalizeHomeIntro(result.rows[0]?.home_intro),
     });
   } catch (err) {
     console.error(err);
@@ -61,6 +63,9 @@ router.put('/', requireAuth, async (req, res) => {
   const { case_studies_visible, agent_visible } = req.body || {};
   const projectsGridColumns = sanitizeGridColumns(req.body?.projects_grid_columns);
   const caseStudiesGridColumns = sanitizeGridColumns(req.body?.case_studies_grid_columns);
+
+  // Optional, so a client that does not send it keeps the saved presentation.
+  const homeIntro = req.body?.home_intro ? JSON.stringify(normalizeHomeIntro(req.body.home_intro)) : null;
 
   if (faviconUrl === null) return res.status(400).json({ error: 'Invalid favicon URL' });
   if (typeof case_studies_visible !== 'boolean' || typeof agent_visible !== 'boolean') {
@@ -78,11 +83,12 @@ router.put('/', requireAuth, async (req, res) => {
            agent_visible = $3,
             projects_grid_columns = $4,
             case_studies_grid_columns = $5,
+            home_intro = COALESCE($6::jsonb, home_intro),
            updated_at = NOW()
        WHERE id = 1
        RETURNING favicon_url, case_studies_visible, agent_visible,
-                 projects_grid_columns, case_studies_grid_columns`,
-      [faviconUrl, case_studies_visible, agent_visible, projectsGridColumns, caseStudiesGridColumns]
+                 projects_grid_columns, case_studies_grid_columns, home_intro`,
+      [faviconUrl, case_studies_visible, agent_visible, projectsGridColumns, caseStudiesGridColumns, homeIntro]
     );
     res.json({
       favicon_url: result.rows[0]?.favicon_url || '',
@@ -90,6 +96,7 @@ router.put('/', requireAuth, async (req, res) => {
       agent_visible: result.rows[0]?.agent_visible ?? true,
       projects_grid_columns: result.rows[0]?.projects_grid_columns ?? 4,
       case_studies_grid_columns: result.rows[0]?.case_studies_grid_columns ?? 4,
+      home_intro: normalizeHomeIntro(result.rows[0]?.home_intro),
     });
   } catch (err) {
     console.error(err);

@@ -3,8 +3,7 @@ import { motion } from 'motion/react';
 import PageTransition from './PageTransition';
 import { useNetworkState } from '../context/NetworkStateContext';
 import { useLanguage } from '../context/LanguageContext';
-
-const CONTACT_EMAIL = 'jharolozano@gmail.com';
+import { CONTACT_EMAIL } from '../lib/contact';
 
 export default function ContactView() {
   const { setNetworkState } = useNetworkState();

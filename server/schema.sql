@@ -33,6 +33,11 @@ ALTER TABLE projects ADD COLUMN IF NOT EXISTS description_alignment TEXT DEFAULT
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS description_es TEXT DEFAULT '';
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS review_token_hash TEXT DEFAULT NULL;
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS review_token_created_at TIMESTAMPTZ DEFAULT NULL;
+-- Home launcher: starred projects appear under "Selected projects"; the label
+-- is the short context line shown below a case study.
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS home_label TEXT DEFAULT '';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS home_label_es TEXT DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS images (
   id UUID PRIMARY KEY,
@@ -71,6 +76,14 @@ ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS case_studies_visible BOOLEAN 
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS agent_visible BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS projects_grid_columns INTEGER NOT NULL DEFAULT 4;
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS case_studies_grid_columns INTEGER NOT NULL DEFAULT 4;
+-- Home presentation. NULL means "never edited": the server returns its defaults.
+ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS home_intro JSONB DEFAULT NULL;
+
+-- One-time content changes that already ran (see content-seeds.mjs).
+CREATE TABLE IF NOT EXISTS content_seeds (
+  id TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS images (
   id UUID PRIMARY KEY,

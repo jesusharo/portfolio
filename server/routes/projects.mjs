@@ -38,11 +38,17 @@ function hashReviewToken(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
+// Case studies are public only while their section is visible, so switching the
+// section off also removes them from the public API.
+const PUBLIC_CONDITION = `hidden = false AND (
+  type <> 'case_study' OR COALESCE((SELECT case_studies_visible FROM site_settings WHERE id = 1), true)
+)`;
+
 // Public — list visible projects by type
 router.get('/', async (req, res) => {
   const { type } = req.query;
   try {
-    const cond = type ? 'WHERE type = $1 AND hidden = false' : 'WHERE hidden = false';
+    const cond = type ? `WHERE type = $1 AND ${PUBLIC_CONDITION}` : `WHERE ${PUBLIC_CONDITION}`;
     const params = type ? [type] : [];
     const result = await query(
       `SELECT * FROM projects ${cond} ORDER BY sort_order ASC, created_at ASC`,
@@ -59,7 +65,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const result = await query(
-      'SELECT * FROM projects WHERE id = $1 AND hidden = false',
+      `SELECT * FROM projects WHERE id = $1 AND ${PUBLIC_CONDITION}`,
       [req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Not found' });
@@ -131,7 +137,7 @@ router.put('/editor/:id', requireAuth, async (req, res) => {
   const allowed = [
     'name','subtitle','subtitle_es','slug','sort_order','hidden','background_color','accent_color','text_color',
     'logo_grid_image','logo_header_image','hero_image','hero_foreground_image','content_blocks','description',
-    'description_es','description_alignment'
+    'description_es','description_alignment','featured','home_label','home_label_es'
   ];
   const sets = [];
   const vals = [];
@@ -139,10 +145,11 @@ router.put('/editor/:id', requireAuth, async (req, res) => {
   for (const [k, v] of Object.entries(fields)) {
     if (!allowed.includes(k)) continue;
     let sanitized;
-    if (k === 'name' || k === 'subtitle' || k === 'subtitle_es') sanitized = sanitizePlainText(String(v));
+    if (['name', 'subtitle', 'subtitle_es', 'home_label', 'home_label_es'].includes(k)) sanitized = sanitizePlainText(String(v));
     else if (k === 'description' || k === 'description_es') sanitized = sanitizeMultilinePlainText(v);
     else if (k === 'text_color') sanitized = sanitizeHexColor(v);
     else if (k === 'description_alignment') sanitized = sanitizeTextAlign(v);
+    else if (k === 'featured') sanitized = v === true;
     else if (k === 'content_blocks') sanitized = JSON.stringify(sanitizeContentBlocks(v));
     else sanitized = v;
     sets.push(`${k} = $${i++}`);

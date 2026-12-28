@@ -1,54 +1,26 @@
 import { useState, useEffect, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
-import { motion } from 'motion/react';
 import PageTransition from './PageTransition';
+import LauncherTile, { type LauncherProject } from './LauncherTile';
 import { getProjects } from '../lib/api';
-import { localized } from '../lib/localizedContent';
 import { useLanguage } from '../context/LanguageContext';
 import { useNetworkState } from '../context/NetworkStateContext';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
-import { useDesktopHover } from '../hooks/useDesktopHover';
-import { withAlpha } from '../lib/color';
 
-const DESKTOP_GRID_CLASSES: Record<number, string> = {
-  2: 'md:grid-cols-2 md:max-w-[210px]',
-  3: 'md:grid-cols-3 md:max-w-[320px]',
-  4: 'md:grid-cols-4 md:max-w-[430px]',
-  5: 'md:grid-cols-5 md:max-w-[540px]',
-};
-
-interface Project {
-  id: string;
-  name: string;
-  background_color: string;
-  logo_grid_image: string;
-  description?: string;
-  description_es?: string;
-}
+const TILE = 96;
+const GAP = 24;
 
 export default function ProjectsView() {
   const navigate = useNavigate();
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<LauncherProject[]>([]);
   const { dataVersion } = useNetworkState();
   const { projects_grid_columns } = useSiteVisibility();
-  const desktopHover = useDesktopHover();
-  const { language, t } = useLanguage();
-  const desktopGridClass = DESKTOP_GRID_CLASSES[projects_grid_columns] || DESKTOP_GRID_CLASSES[4];
-  const gridStyle = {
-    '--desktop-card-basis': `calc((100% - ${(projects_grid_columns - 1) * 0.75}rem) / ${projects_grid_columns})`,
-  } as CSSProperties;
-  const displayProjects = projects.map(project => ({
-    ...project,
-    description: localized(project, 'description', language),
-  }));
+  const { t } = useLanguage();
 
   useEffect(() => {
     let cancelled = false;
     getProjects('ui_project').then(data => {
-      if (cancelled) return;
-      const next = Array.isArray(data) ? data : [];
-      setProjects(next);
+      if (!cancelled) setProjects(Array.isArray(data) ? data : []);
     }).catch(() => {});
     return () => {
       cancelled = true;
@@ -58,78 +30,19 @@ export default function ProjectsView() {
   return (
     <PageTransition>
       <div className="absolute inset-0 overflow-y-auto overscroll-contain">
-        <div className="flex min-h-full w-full items-center justify-center px-4 pb-32 pt-24 md:px-8 md:pb-8 md:pl-24 md:pt-8">
-          <div className={`flex w-full max-w-[430px] flex-col items-center gap-5 ${desktopGridClass.split(' ').find(className => className.startsWith('md:max-w-'))}`}>
-            <h2
-              className="text-white/50 text-[0.72rem] font-semibold tracking-[0.22em] uppercase select-none"
-              style={{ fontFamily: "'Source Sans 3', sans-serif" }}
-            >
-              {t('uiProjects')}
-            </h2>
-            <TooltipProvider delayDuration={150}>
-              <div className="flex w-full flex-wrap justify-center gap-3" style={gridStyle}>
-                {displayProjects.map((project, i) => (
-                  <Tooltip key={project.id}>
-                    <TooltipTrigger asChild>
-                      <motion.button
-                        onClick={() => navigate(`/projects/${project.id}`)}
-                         aria-label={`${t('open')} ${project.name}`}
-                        className="group relative flex aspect-square basis-[calc((100%-1.5rem)/3)] origin-center cursor-pointer items-center justify-center overflow-visible rounded-[20px] will-change-transform md:basis-[var(--desktop-card-basis)]"
-                        initial={{ opacity: 0, scale: 1, zIndex: 1 }}
-                        animate={{ opacity: 1, scale: 1, zIndex: 1 }}
-                        whileHover={desktopHover ? {
-                          scale: 1.35,
-                          zIndex: 30,
-                          transition: {
-                            scale: { duration: 0.65, ease: [0.16, 1, 0.3, 1] },
-                          },
-                        } : undefined}
-                        whileTap={{
-                          scale: desktopHover ? 1.22 : 0.96,
-                          transition: { duration: 0.12, ease: 'easeOut' },
-                        }}
-                        transition={{
-                          opacity: { duration: 0.35, delay: i * 0.05 },
-                          scale: { duration: 0.65, ease: [0.16, 1, 0.3, 1] },
-                          zIndex: { duration: 0 },
-                        }}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-[20px] opacity-100 transition-opacity duration-[650ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:opacity-0"
-                          style={{ backgroundColor: project.background_color || '#333' }}
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -inset-[17.5%] origin-center scale-[0.74074] rounded-[32px] border border-white/10 opacity-0 shadow-[0_-6px_34px_rgba(0,0,0,0.25)] backdrop-blur-[37px] transition-opacity duration-[650ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:opacity-100"
-                          style={{
-                            background: withAlpha(project.background_color || '#333', 0.95),
-                          }}
-                        />
-                        <span className="relative z-10 flex h-full w-full items-center justify-center overflow-hidden rounded-[20px]">
-                          {project.logo_grid_image ? (
-                            <img src={project.logo_grid_image} alt={project.name}
-                              className="max-h-[60%] max-w-[60%] object-contain" />
-                          ) : (
-                            <span className="text-[2rem] font-bold opacity-40"
-                              style={{ color: 'white', fontFamily: "'Source Sans 3', sans-serif" }}>
-                              {project.name[0]}
-                            </span>
-                          )}
-                          </span>
-                      </motion.button>
-                    </TooltipTrigger>
-                    <TooltipContent
-                      side="top"
-                      sideOffset={8}
-                      className="border border-white/10 bg-[rgba(18,18,18,0.96)] text-white/80 shadow-xl backdrop-blur-md"
-                    >
-                      {project.name}
-                    </TooltipContent>
-                  </Tooltip>
-                ))}
+        <div className="flex min-h-full w-full flex-col items-center justify-center gap-7 px-5 pb-32 pt-16 md:px-28 md:py-12">
+          <h1 className="select-none text-[0.8rem] font-semibold uppercase tracking-[0.22em] text-white/60">
+            {t('uiProjects')}
+          </h1>
+          <div
+            className="flex w-full max-w-[332px] flex-wrap justify-center gap-x-5 gap-y-6 md:max-w-[var(--grid-width)] md:gap-x-6"
+            style={{ '--grid-width': `${projects_grid_columns * (TILE + GAP) - GAP}px` } as CSSProperties}
+          >
+            {projects.map((project, index) => (
+              <div key={project.id} className="w-[calc((100%-2.5rem)/3)] md:w-[96px]">
+                <LauncherTile project={project} index={index} onOpen={() => navigate(`/projects/${project.id}`)} />
               </div>
-            </TooltipProvider>
+            ))}
           </div>
         </div>
       </div>

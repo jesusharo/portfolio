@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Image as ImageIcon, Loader2, Trash2, Upload } from 'lucide-react';
-import { getSiteSettings, updateSiteSettings, uploadImage } from '../../lib/api';
+import { getSiteSettings, updateSiteSettings, uploadImage, type HomeIntro } from '../../lib/api';
 import { applyFavicon } from '../../lib/favicon';
 import { Switch } from '../ui/switch';
 import { useNetworkState } from '../../context/NetworkStateContext';
@@ -13,6 +13,8 @@ export default function GeneralEditor() {
   const [agentVisible, setAgentVisible] = useState(true);
   const [projectsGridColumns, setProjectsGridColumns] = useState(4);
   const [caseStudiesGridColumns, setCaseStudiesGridColumns] = useState(4);
+  const [homeIntro, setHomeIntro] = useState<HomeIntro | null>(null);
+  const [introLanguage, setIntroLanguage] = useState<'en' | 'es'>('en');
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -27,6 +29,7 @@ export default function GeneralEditor() {
         setAgentVisible(settings.agent_visible !== false);
         setProjectsGridColumns(settings.projects_grid_columns ?? 4);
         setCaseStudiesGridColumns(settings.case_studies_grid_columns ?? 4);
+        setHomeIntro(settings.home_intro);
       })
       .catch(() => setError('Could not load site settings.'))
       .finally(() => setLoading(false));
@@ -52,7 +55,14 @@ export default function GeneralEditor() {
     }
   }
 
+  function updateIntro(patch: Partial<HomeIntro>) {
+    setHomeIntro(current => current && { ...current, ...patch });
+    setSaved(false);
+  }
+
   async function save() {
+    // Never save over the live settings with values that failed to load.
+    if (!homeIntro) return;
     setSaving(true);
     setError('');
     setSaved(false);
@@ -63,12 +73,14 @@ export default function GeneralEditor() {
         agent_visible: agentVisible,
         projects_grid_columns: projectsGridColumns,
         case_studies_grid_columns: caseStudiesGridColumns,
+        home_intro: homeIntro,
       });
       setFaviconUrl(result.favicon_url);
       setCaseStudiesVisible(result.case_studies_visible);
       setAgentVisible(result.agent_visible);
       setProjectsGridColumns(result.projects_grid_columns);
       setCaseStudiesGridColumns(result.case_studies_grid_columns);
+      setHomeIntro(result.home_intro);
       applyFavicon(result.favicon_url);
       bumpDataVersion();
       setSaved(true);
@@ -148,12 +160,54 @@ export default function GeneralEditor() {
           )}
         </section>
 
+        {homeIntro && (
+          <section className="mt-4 rounded-[12px] border border-white/10 bg-white/[0.02] p-4">
+            <label className="flex items-center justify-between gap-4 text-white/75 text-[0.9rem] font-semibold">
+              <span>Home presentation</span>
+              <Switch
+                checked={homeIntro.visible}
+                onCheckedChange={visible => updateIntro({ visible })}
+                aria-label="Show the home presentation"
+                className="data-[state=checked]:bg-[#d25d5f] data-[state=unchecked]:bg-white/15"
+              />
+            </label>
+            <div className="mt-4 flex w-fit rounded-[7px] border border-white/10 bg-white/[0.03] p-0.5">
+              {(['en', 'es'] as const).map(lang => (
+                <button
+                  key={lang}
+                  type="button"
+                  aria-pressed={introLanguage === lang}
+                  onClick={() => setIntroLanguage(lang)}
+                  className={`rounded-[5px] px-2 py-1 text-[0.7rem] ${introLanguage === lang ? 'bg-white/15 text-white' : 'text-white/45 hover:text-white'}`}
+                >
+                  {lang === 'en' ? 'English' : 'Español'}
+                </button>
+              ))}
+            </div>
+            {([
+              ['name', 'Name'],
+              [introLanguage === 'es' ? 'role_es' : 'role', 'Role'],
+              [introLanguage === 'es' ? 'tagline_es' : 'tagline', 'Tagline'],
+            ] as const).map(([field, label]) => (
+              <label key={label} className="mt-3 block text-[0.75rem] font-normal text-white/50">
+                {label}
+                <input
+                  value={homeIntro[field]}
+                  maxLength={200}
+                  onChange={event => updateIntro({ [field]: event.target.value })}
+                  className="mt-1 w-full rounded-[10px] border border-white/10 bg-white/5 px-3 py-2 text-[0.85rem] text-white/85 outline-none focus:border-white/30"
+                />
+              </label>
+            ))}
+          </section>
+        )}
+
         <section className="mt-4 rounded-[12px] border border-white/10 bg-white/[0.02] p-4">
           <div className="text-white/75 text-[0.9rem] font-semibold font-['Source_Sans_3',sans-serif]">
-            Public pages
+            Public sections
           </div>
           <p className="mt-1.5 text-white/35 text-[0.75rem] leading-relaxed font-['Source_Sans_3',sans-serif]">
-            Choose which pages visitors can see in the navigation.
+            Choose what visitors can see. Hidden case studies leave the home and cannot be opened by link.
           </p>
 
           <div className="mt-4 flex flex-col gap-3">
@@ -162,7 +216,7 @@ export default function GeneralEditor() {
               <Switch
                 checked={caseStudiesVisible}
                 onCheckedChange={checked => { setCaseStudiesVisible(checked); setSaved(false); }}
-                aria-label="Show Case Studies page"
+                aria-label="Show Case Studies on the home page"
                 className="data-[state=checked]:bg-[#d25d5f] data-[state=unchecked]:bg-white/15"
               />
             </label>
@@ -188,7 +242,7 @@ export default function GeneralEditor() {
       <div className="p-4 border-t border-white/10 shrink-0">
         <button
           onClick={save}
-          disabled={saving || uploading}
+          disabled={saving || uploading || !homeIntro}
           className="w-full py-3 rounded-[32px] bg-[#d25d5f] text-white text-[0.9rem] font-semibold font-['Source_Sans_3',sans-serif] hover:bg-[#c25052] transition-colors disabled:opacity-50"
         >
           {saving ? 'Saving…' : saved ? <><Check size={15} className="inline mr-1" /> Saved</> : 'Save changes'}

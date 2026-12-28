@@ -21,6 +21,8 @@ interface Project {
   description_es?: string;
   description_alignment?: 'left' | 'center' | 'right' | 'justify';
   hidden: boolean;
+  home_label?: string;
+  home_label_es?: string;
 }
 
 interface Props {
@@ -66,6 +68,8 @@ export default function ProjectEditor({ project, onBack, onDeleted, onSaved }: P
         description: draft.description,
         description_es: draft.description_es || '',
         description_alignment: draft.description_alignment || 'center',
+        home_label: draft.home_label || '',
+        home_label_es: draft.home_label_es || '',
       });
       onSaved(updated);
     } catch {
@@ -172,6 +176,18 @@ export default function ProjectEditor({ project, onBack, onDeleted, onSaved }: P
               placeholder="e.g. Product design, UX strategy & visual direction"
             />
           </div>
+          {draft.type === 'case_study' && (
+            <div>
+              <label className={labelCls} htmlFor="home-label">Home label ({contentLanguage === 'en' ? 'English' : 'Español'})</label>
+              <input
+                id="home-label"
+                className={inputCls}
+                value={(contentLanguage === 'en' ? draft.home_label : draft.home_label_es) || ''}
+                onChange={e => set(contentLanguage === 'en' ? { home_label: e.target.value } : { home_label_es: e.target.value })}
+                placeholder="Short context below the name, e.g. Complex systems"
+              />
+            </div>
+          )}
           <div>
             <label className={labelCls}>Slug</label>
             <input className={inputCls} value={draft.slug} onChange={e => set({ slug: e.target.value })} />

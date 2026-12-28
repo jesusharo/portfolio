@@ -195,7 +195,7 @@ export default function HeroParallax({ background, foreground, alt }: Props) {
   return (
     <div
       ref={containerRef}
-      className="relative mx-auto max-w-[760px] rounded-[12px]"
+      className="relative w-full rounded-[12px]"
       style={{
         aspectRatio: resolvedDimensions
           ? `${resolvedDimensions.width} / ${resolvedDimensions.height}`

@@ -31,12 +31,22 @@ export function logout() {
 }
 
 // Site settings
+export interface HomeIntro {
+  visible: boolean;
+  name: string;
+  role: string;
+  role_es: string;
+  tagline: string;
+  tagline_es: string;
+}
+
 export interface SiteSettings {
   favicon_url: string;
   case_studies_visible: boolean;
   agent_visible: boolean;
   projects_grid_columns: number;
   case_studies_grid_columns: number;
+  home_intro: HomeIntro;
 }
 
 export async function getSiteSettings(): Promise<SiteSettings> {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GripVertical, Eye, EyeOff, ChevronRight, Plus, Loader2, LayoutGrid } from 'lucide-react';
+import { GripVertical, Star, Eye, EyeOff, ChevronRight, Plus, Loader2, LayoutGrid } from 'lucide-react';
 import {
   createProject,
   getSiteSettings,
@@ -21,6 +21,7 @@ interface Project {
   id: string;
   name: string;
   hidden: boolean;
+  featured?: boolean;
   background_color: string;
   [key: string]: unknown;
 }
@@ -32,10 +33,11 @@ interface Props {
   onListChange: (list: Project[]) => void;
 }
 
-function SortableItem({ project, onSelect, onToggleHide }: {
+function SortableItem({ project, onSelect, onToggleHide, onToggleFeatured }: {
   project: Project;
   onSelect: () => void;
   onToggleHide: () => void;
+  onToggleFeatured?: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: project.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 };
@@ -59,6 +61,18 @@ function SortableItem({ project, onSelect, onToggleHide }: {
       <span className={`flex-1 text-[0.85rem] font-['Source_Sans_3',sans-serif] truncate ${project.hidden ? 'text-white/30 line-through' : 'text-white/80'}`}>
         {project.name}
       </span>
+
+      {onToggleFeatured && (
+        <button
+          onClick={onToggleFeatured}
+          aria-pressed={Boolean(project.featured)}
+          aria-label={`Show ${project.name} on the home page`}
+          title={project.featured ? 'Shown on the home page' : 'Show on the home page'}
+          className={`shrink-0 transition-colors ${project.featured ? 'text-[#e8b45a]' : 'text-white/20 hover:text-white/60'}`}
+        >
+          <Star size={14} fill={project.featured ? 'currentColor' : 'none'} />
+        </button>
+      )}
 
       <button onClick={onToggleHide} className="text-white/20 hover:text-white/60 transition-colors shrink-0">
         {project.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -115,6 +129,13 @@ export default function ProjectList({ projects, type, onSelect, onListChange }: 
     const updated = { ...project, hidden: !project.hidden };
     onListChange(projects.map(p => p.id === project.id ? updated : p));
     await updateProject(project.id, { hidden: !project.hidden });
+    bumpDataVersion();
+  }
+
+  async function handleToggleFeatured(project: Project) {
+    onListChange(projects.map(p => p.id === project.id ? { ...p, featured: !project.featured } : p));
+    await updateProject(project.id, { featured: !project.featured });
+    bumpDataVersion();
   }
 
   async function handleColumnsChange(columns: number) {
@@ -188,6 +209,7 @@ export default function ProjectList({ projects, type, onSelect, onListChange }: 
                 project={p}
                 onSelect={() => onSelect(p)}
                 onToggleHide={() => handleToggleHide(p)}
+                onToggleFeatured={type === 'ui_project' ? () => handleToggleFeatured(p) : undefined}
               />
             ))}
           </div>
