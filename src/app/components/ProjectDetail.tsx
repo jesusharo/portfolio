@@ -10,6 +10,8 @@ import {
   SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates, arrayMove,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useSiteVisibility } from '../hooks/useSiteVisibility';
+import { useContentGuide } from '../hooks/useContentGuide';
 import { useNetworkState } from '../context/NetworkStateContext';
 import { getProjects, getEditorProjects, getReviewProject, updateProject } from '../lib/api';
 import { useLanguage } from '../context/LanguageContext';
@@ -92,10 +94,11 @@ const BLOCK_OPTIONS: { type: BlockType; label: string; Icon: React.ElementType }
   { type: 'callout',    label: 'Key idea',   Icon: Lightbulb },
 ];
 
+// Everything starts on the same left line as the home (--guide), where the background lights are centered.
 // Text keeps a comfortable reading measure; images and previews get more room.
-const PAGE_GUTTER = 'px-6 md:px-36';
-const TEXT_WIDTH = 'mx-auto w-full max-w-[680px]';
-const MEDIA_WIDTH = 'mx-auto w-full max-w-[960px]';
+const PAGE_GUTTER = 'pl-[var(--guide)] pr-5 md:pr-12';
+const TEXT_WIDTH = 'w-full max-w-[680px]';
+const MEDIA_WIDTH = 'w-full max-w-[960px]';
 const MEDIA_BLOCKS: BlockType[] = ['image', 'imagegrid', 'carousel', 'sitepreview'];
 const blockWidth = (type: BlockType) => MEDIA_BLOCKS.includes(type) ? MEDIA_WIDTH : TEXT_WIDTH;
 
@@ -226,6 +229,8 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
   const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string } | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const { language, t } = useLanguage();
+  const { projects_grid_columns } = useSiteVisibility();
+  const guide = useContentGuide(projects_grid_columns);
 
   const apiType = mode === 'projects' ? 'ui_project' : 'case_study';
   const detailPath = mode === 'projects' ? '/projects' : '/cases';
@@ -496,11 +501,8 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
   const paragraphs = description.split('\n\n').filter(Boolean);
   const accentColor = item.accent_color || item.background_color || '#1c1c1c';
   const textColor = /^#[0-9a-f]{6}$/i.test(item.text_color || '') ? item.text_color! : '#ffffff';
-  const descriptionAlignment = ['left', 'center', 'right', 'justify'].includes(item.description_alignment || '')
-    ? item.description_alignment!
-    : 'center';
-  // A justified title would stretch its words; align it left instead.
-  const introAlignment = descriptionAlignment === 'justify' ? 'left' : descriptionAlignment;
+  // Text follows the left guide line, so older centered or right-aligned descriptions read as left.
+  const descriptionAlignment = item.description_alignment === 'justify' ? 'justify' : 'left';
   const subtitle = localized(item.subtitle, item.subtitle_es).trim();
   const projectBodyStyle = {
     fontFamily: "'Source Sans 3', sans-serif",
@@ -512,14 +514,15 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
 
   return (
     <div
-      className="absolute inset-0 overflow-y-auto"
+      className="guide-aligned absolute inset-0 overflow-y-auto"
+      style={{ '--guide': `${guide.left}px` } as CSSProperties}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
 
         {/* ── Sticky header ─────────────────────────────────────────────── */}
         <motion.div
-          className="sticky top-0 relative flex items-center justify-center px-6 py-5 gap-6"
+          className={`sticky top-0 relative flex min-h-[76px] items-center gap-3 py-5 ${PAGE_GUTTER}`}
           style={{ zIndex: 20 }}
         >
           <motion.div
@@ -549,7 +552,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
             <ArrowLeft size={20} strokeWidth={1.5} style={{ color: textColor }} />
           </motion.button>
 
-          <div className="relative z-10 min-w-0 max-w-[min(55vw,520px)] text-center">
+          <div className="relative z-10 min-w-0 max-w-[min(55vw,520px)] md:order-last md:pl-2">
             {/* The page title below is the real heading; this copy appears once it scrolls away. */}
             <p
               aria-hidden="true"
@@ -571,7 +574,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
 
         {/* ── Title ─────────────────────────────────────────────────────── */}
         <header className={`pt-4 md:pt-6 ${PAGE_GUTTER}`} style={{ color: textColor }}>
-          <div ref={titleRef} className={TEXT_WIDTH} style={{ textAlign: introAlignment }}>
+          <div ref={titleRef} className={TEXT_WIDTH}>
             <h1 className="text-balance text-[2.3rem] font-bold leading-[1.1] tracking-[-0.015em] md:text-[3rem]">{item.name}</h1>
             {subtitle && (
               <p className="mt-2 text-balance text-[1.1rem] leading-snug opacity-75 md:text-[1.25rem]">{subtitle}</p>
@@ -699,6 +702,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
                             content={((blockLanguages[block.id] || 'en') === 'es' ? block.html_es : block.html) || ''}
                             onChange={html => updateBlock(block.id, (blockLanguages[block.id] || 'en') === 'es' ? { html_es: html } : { html })}
                             placeholder="Write something…"
+                            leftAligned
                           />
                         )}
                         {(block.type === 'facts' || block.type === 'metrics') && (
@@ -849,7 +853,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
 
         {/* ── Navigation instructions ────────────────────────────────────── */}
         <div
-          className="px-8 pb-32 pt-2 text-center text-[0.7rem] uppercase tracking-[0.16em] opacity-45 md:pb-12"
+          className={`pb-32 pt-2 text-[0.7rem] uppercase tracking-[0.16em] opacity-45 md:pb-12 ${PAGE_GUTTER}`}
           style={{ fontFamily: "'Source Sans 3', sans-serif", color: textColor }}
         >
            <p className="hidden md:block">{t('nextPrevious')}</p>

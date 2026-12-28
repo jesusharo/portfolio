@@ -8,9 +8,7 @@ import { localized } from '../lib/localizedContent';
 import { useLanguage } from '../context/LanguageContext';
 import { useNetworkState } from '../context/NetworkStateContext';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
-
-const PROJECT_TILE = 184;
-const PROJECT_GAP = 12;
+import { PROJECT_GAP, PROJECT_TILE, useContentGuide } from '../hooks/useContentGuide';
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -25,6 +23,7 @@ export default function HomeView() {
   const { dataVersion } = useNetworkState();
   const { language, t } = useLanguage();
   const { home_intro: intro, case_studies_visible, projects_grid_columns, loading } = useSiteVisibility();
+  const guide = useContentGuide(projects_grid_columns);
   const [projects, setProjects] = useState<LauncherProject[]>([]);
   const [cases, setCases] = useState<LauncherProject[]>([]);
 
@@ -52,12 +51,11 @@ export default function HomeView() {
   return (
     <PageTransition>
       <div className="absolute inset-0 overflow-y-auto overscroll-contain">
-        <main className="flex min-h-full w-full justify-center px-5 pb-32 pt-16 md:px-[88px] md:py-6">
-          {/* One column, centered on the page: everything inside shares its left edge.
-              It fits two project cards on phones, three on tablets, then the editor's column count. */}
+        <main className="flex min-h-full w-full pb-32 pt-16 md:py-6" style={{ paddingLeft: guide.left }}>
+          {/* One column, centered on the page: everything inside starts on the shared guide line. */}
           <div
-            className="flex w-full max-w-[440px] flex-col justify-center gap-10 md:max-w-[576px] md:gap-9 min-[59.25rem]:max-w-[var(--home-width)]"
-            style={{ '--home-width': `${Math.max(projects_grid_columns, 4) * (PROJECT_TILE + PROJECT_GAP) - PROJECT_GAP}px` } as CSSProperties}
+            className="flex flex-col justify-center gap-10 md:gap-9"
+            style={{ width: guide.width }}
           >
           {intro.visible && (intro.name || title || role || tagline) && (
             <motion.header

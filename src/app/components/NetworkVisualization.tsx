@@ -1,10 +1,14 @@
 import { motion, useAnimationFrame, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
 import { useEffect, useMemo, useRef } from 'react';
 import svgPaths from '../../imports/svg-qeyvz6rlpu';
+import { useLocation } from 'react-router';
 import { useNetworkState } from '../context/NetworkStateContext';
+import { useSiteVisibility } from '../hooks/useSiteVisibility';
+import { useContentGuide } from '../hooks/useContentGuide';
 
 const CANVAS_WIDTH = 965;
 const CANVAS_HEIGHT = 961.324;
+const RING_RADIUS = 475;
 const MOUSE_RADIUS = 250;
 const MOUSE_FORCE = 28;
 const GYRO_TILT_RANGE = 32;
@@ -82,6 +86,21 @@ const nodes: Node[] = [
   { className: 'absolute inset-[0_47.81%_98.85%_51.05%]', index: 45, x: 498.3, y: 5.5, viewBox: '0 0 11.0286 11.0286', radius: 5.51429, color: '#3C3C3C' },
 ];
 
+// A smaller circle inside the main one, shown where the content sits on the guide line: half of the
+// main circle falls outside the window there, and this one keeps lights around the line itself.
+const INNER_SCALE = 0.42;
+const innerNodes: Node[] = nodes.map(node => ({
+  ...node,
+  className: 'absolute',
+  index: node.index + nodes.length,
+  x: CANVAS_WIDTH / 2 - (node.x - CANVAS_WIDTH / 2) * INNER_SCALE,
+  y: CANVAS_HEIGHT / 2 - (node.y - CANVAS_HEIGHT / 2) * INNER_SCALE,
+  viewBox: `0 0 ${node.radius * 2} ${node.radius * 2}`,
+}));
+
+/** Deterministic opacity seeded by node index, identical across all instances. */
+const nodeOpacity = (index: number) => 0.05 + Math.abs(Math.sin(index * 127.1 + 311.7)) * 0.17;
+
 type FloatingNodeProps = {
   node: Node;
   fillOpacity: number;
@@ -135,7 +154,16 @@ function FloatingNode({ node, fillOpacity, mouseX, mouseY, reduceMotion }: Float
   });
 
   return (
-    <motion.div className={node.className} style={{ x: driftX, y: driftY }}>
+    <motion.div
+      className={node.className}
+      style={{
+        x: driftX,
+        y: driftY,
+        ...(node.className === 'absolute' && {
+          left: node.x - node.radius, top: node.y - node.radius, width: node.radius * 2, height: node.radius * 2,
+        }),
+      }}
+    >
       <motion.div className="absolute inset-0" style={{ x: mouseReactionX, y: mouseReactionY }}>
         <svg className="absolute block size-full" fill="none" preserveAspectRatio="none" viewBox={node.viewBox}>
           <circle cx={node.radius} cy={node.radius} fill="white" fillOpacity={fillOpacity} r={node.radius} />
@@ -147,16 +175,21 @@ function FloatingNode({ node, fillOpacity, mouseX, mouseY, reduceMotion }: Float
 
 export default function NetworkVisualization() {
   const { networkState } = useNetworkState();
-  const scale = SCALE_BY_STATE[networkState];
+  const { pathname } = useLocation();
+  const { projects_grid_columns } = useSiteVisibility();
+  const guide = useContentGuide(projects_grid_columns);
+  // On the home and the project pages the lights circle the line where the content starts,
+  // far enough to show past its right edge. Opening a project grows the circle from that same point.
+  const isDetail = /^\/(projects|cases|review)\/.+/.test(pathname);
+  const onGuide = isDetail || pathname === '/';
+  const center = onGuide ? guide.left : window.innerWidth / 2;
+  const scale = onGuide
+    ? (guide.width * (isDetail ? 1.3 : 1) + 60) / RING_RADIUS
+    : SCALE_BY_STATE[networkState];
 
   const containerRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion() ?? false;
   const mouseX = useMotionValue(CANVAS_WIDTH / 2);
-  // Deterministic opacities seeded by node index — identical across all instances
-  const nodeOpacities = useMemo(() => nodes.map((n) => {
-    const t = Math.abs(Math.sin(n.index * 127.1 + 311.7));
-    return 0.05 + t * 0.17;
-  }), []);
   const mouseY = useMotionValue(CANVAS_HEIGHT / 2);
   const gyroOffsetX = useMotionValue(0);
   const gyroOffsetY = useMotionValue(0);
@@ -315,11 +348,17 @@ export default function NetworkVisualization() {
   return (
     <>
       <motion.div
+        className="absolute left-0 top-1/2"
+        initial={false}
+        animate={{ x: center }}
+        transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
+      >
+      <motion.div
         ref={containerRef}
-        className="absolute h-[961.324px] left-[50%] -translate-x-1/2 top-[50%] -translate-y-1/2 w-[965px] pointer-events-none origin-center"
+        className="absolute h-[961.324px] left-0 -translate-x-1/2 top-0 -translate-y-1/2 w-[965px] pointer-events-none origin-center"
         animate={{ scale }}
         transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
-        style={{ filter: 'blur(8px)', x: smoothGyroOffsetX, y: smoothGyroOffsetY }}
+        style={{ filter: onGuide ? 'blur(6px)' : 'blur(8px)', x: smoothGyroOffsetX, y: smoothGyroOffsetY }}
       >
         <div className="absolute inset-[0.57%_1.43%_1.05%_0.57%]">
           <svg className="absolute block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 946.709 946.663">
@@ -327,8 +366,19 @@ export default function NetworkVisualization() {
           </svg>
         </div>
         {nodes.map((node) => (
-          <FloatingNode key={node.index} node={node} fillOpacity={nodeOpacities[node.index]} mouseX={mouseX} mouseY={mouseY} reduceMotion={reduceMotion} />
+          <FloatingNode key={node.index} node={node} fillOpacity={nodeOpacity(node.index)} mouseX={mouseX} mouseY={mouseY} reduceMotion={reduceMotion} />
         ))}
+        <motion.div
+          className="absolute inset-0"
+          initial={false}
+          animate={{ opacity: onGuide ? 1 : 0 }}
+          transition={{ duration: 0.8 }}
+        >
+          {innerNodes.map((node) => (
+            <FloatingNode key={node.index} node={node} fillOpacity={nodeOpacity(node.index)} mouseX={mouseX} mouseY={mouseY} reduceMotion={reduceMotion} />
+          ))}
+        </motion.div>
+      </motion.div>
       </motion.div>
     </>
   );

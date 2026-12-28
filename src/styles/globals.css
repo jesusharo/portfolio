@@ -31,6 +31,14 @@ body, #root {
   color: var(--project-text-color);
 }
 
+/* Project pages keep one left line; texts saved as centered or right-aligned follow it too. */
+.guide-aligned :is(
+  [style*="text-align: center"], [style*="text-align:center"],
+  [style*="text-align: right"], [style*="text-align:right"]
+) {
+  text-align: left !important;
+}
+
 /* Section headings and paragraph rhythm inside a project page. */
 .project-rich-text h2 {
   font-size: 1.5rem;
