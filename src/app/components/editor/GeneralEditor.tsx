@@ -186,9 +186,9 @@ export default function GeneralEditor() {
             </div>
             {([
               ['name', 'Name'],
-              [introLanguage === 'es' ? 'title_es' : 'title', 'Title'],
               [introLanguage === 'es' ? 'role_es' : 'role', 'Role'],
               [introLanguage === 'es' ? 'tagline_es' : 'tagline', 'Tagline'],
+              [introLanguage === 'es' ? 'title_es' : 'title', 'Title'],
             ] as const).map(([field, label]) => (
               <label key={label} className="mt-3 block text-[0.75rem] font-normal text-white/50">
                 {label}

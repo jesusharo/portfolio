@@ -66,19 +66,17 @@ export default function HomeView() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, ease: 'easeOut' }}
             >
-              <h1 className="flex flex-col">
-                {intro.name && (
-                  <span className="text-[1.25rem] font-normal leading-snug text-[#d25d5f] md:text-[1.45rem]">{intro.name}</span>
-                )}
-                {title && (
-                  <span className="text-balance text-[2.1rem] font-bold leading-[1.1] tracking-[-0.015em] text-white md:text-[2.75rem]">{title}</span>
-                )}
-              </h1>
+              {intro.name && (
+                <h1 className="text-[1.25rem] font-normal leading-snug text-[#d25d5f] md:text-[1.45rem]">{intro.name}</h1>
+              )}
               {role && (
-                <p className="mt-3 text-balance text-[1.25rem] font-normal leading-snug text-white md:text-[1.45rem]">{role}</p>
+                <p className="text-balance text-[1.25rem] font-normal leading-snug text-white md:text-[1.45rem]">{role}</p>
               )}
               {tagline && (
                 <p className="mt-1 max-w-[34rem] text-balance text-[1rem] leading-normal text-white/50 md:text-[1.05rem]">{tagline}</p>
+              )}
+              {title && (
+                <h2 className="mt-8 text-balance text-[2.1rem] font-bold leading-[1.1] tracking-[-0.015em] text-white first:mt-0 md:text-[2.75rem]">{title}</h2>
               )}
             </motion.header>
           )}
