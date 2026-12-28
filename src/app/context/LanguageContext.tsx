@@ -3,12 +3,12 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Language = 'en' | 'es';
 
 const dictionary: Record<string, { en: string; es: string }> = {
-  projects: { en: 'UI projects', es: 'Proyectos UI' },
+  projects: { en: 'Work', es: 'Trabajo' },
   cases: { en: 'Case studies', es: 'Casos de estudio' },
   agent: { en: 'Agent', es: 'Agente' },
   about: { en: 'About me', es: 'Sobre mí' },
   contact: { en: 'Contact', es: 'Contacto' },
-  uiProjects: { en: 'UI Projects', es: 'Proyectos UI' },
+  uiProjects: { en: 'Work', es: 'Trabajo' },
   caseStudies: { en: 'Case Studies', es: 'Casos de estudio' },
   open: { en: 'Open', es: 'Abrir' },
   nextPrevious: { en: 'Press next/previous keys to change between projects.', es: 'Presiona las teclas anterior/siguiente para cambiar de proyecto.' },
