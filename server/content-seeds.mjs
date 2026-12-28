@@ -6,10 +6,6 @@ import { pool } from './db.mjs';
 import { caseStudyDrafts } from './case-study-drafts.mjs';
 
 const SEEDS = {
-  // The home shows every project under the case studies, so its rows get wider.
-  'home-project-columns': async client => {
-    await client.query('UPDATE site_settings SET projects_grid_columns = 6 WHERE id = 1');
-  },
   // Fill the first two case studies, only while they are still empty.
   'first-case-studies': async client => {
     for (const draft of caseStudyDrafts) {

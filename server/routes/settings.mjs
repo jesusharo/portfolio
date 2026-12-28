@@ -32,7 +32,7 @@ function sanitizeFaviconUrl(value) {
 }
 
 function sanitizeGridColumns(value) {
-  return Number.isInteger(value) && value >= 2 && value <= 6 ? value : null;
+  return Number.isInteger(value) && value >= 2 && value <= 5 ? value : null;
 }
 
 // Public — the app needs this value before the editor is available.
@@ -72,7 +72,7 @@ router.put('/', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Visibility values must be booleans' });
   }
   if (projectsGridColumns === null || caseStudiesGridColumns === null) {
-    return res.status(400).json({ error: 'Grid columns must be an integer from 2 to 6' });
+    return res.status(400).json({ error: 'Grid columns must be an integer from 2 to 5' });
   }
 
   try {

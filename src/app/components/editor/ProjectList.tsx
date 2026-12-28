@@ -168,7 +168,7 @@ export default function ProjectList({ projects, type, onSelect, onListChange }: 
             className="rounded-[8px] border border-white/15 bg-[#202020] px-2.5 py-1.5 text-[0.78rem] text-white/75 outline-none focus:border-white/35 disabled:opacity-50"
             aria-label={`${type === 'ui_project' ? 'UI Projects' : 'Case Studies'} desktop columns`}
           >
-            {[2, 3, 4, 5, 6].map(columns => (
+            {[2, 3, 4, 5].map(columns => (
               <option key={columns} value={columns}>{columns} columns</option>
             ))}
           </select>

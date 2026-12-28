@@ -11,8 +11,8 @@ import { useSiteVisibility } from '../hooks/useSiteVisibility';
 
 const CASE_TILE = 150;
 const CASE_GAP = 32;
-const PROJECT_TILE = 78;
-const PROJECT_GAP = 20;
+const PROJECT_TILE = 184;
+const PROJECT_GAP = 12;
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -53,7 +53,7 @@ export default function HomeView() {
   return (
     <PageTransition>
       <div className="absolute inset-0 overflow-y-auto overscroll-contain">
-        <main className="mx-auto flex min-h-full w-full max-w-[900px] flex-col items-center justify-center gap-10 px-5 pb-32 pt-16 md:gap-9 md:px-[88px] md:py-6">
+        <main className="mx-auto flex min-h-full w-full max-w-[1100px] flex-col items-center justify-center gap-10 px-5 pb-32 pt-16 md:gap-9 md:px-[88px] md:py-6">
           {intro.visible && (intro.name || role || tagline) && (
             <motion.header
               className="flex flex-col items-center text-center"
@@ -101,11 +101,11 @@ export default function HomeView() {
             <section className="flex w-full flex-col items-center gap-5" aria-label={t('selectedProjects')}>
               <SectionTitle>{t('selectedProjects')}</SectionTitle>
               <div
-                className="flex w-full max-w-[332px] flex-wrap justify-center gap-x-4 gap-y-5 md:max-w-[var(--projects-width)] md:gap-x-5"
+                className="flex w-full max-w-[332px] flex-wrap justify-center gap-3 md:max-w-[var(--projects-width)]"
                 style={{ '--projects-width': `${projects_grid_columns * (PROJECT_TILE + PROJECT_GAP) - PROJECT_GAP}px` } as CSSProperties}
               >
                 {projects.map((project, index) => (
-                  <div key={project.id} className="w-[calc((100%-3rem)/4)] md:w-[78px]">
+                  <div key={project.id} className="w-[calc((100%-0.75rem)/2)] md:w-[184px]">
                     <LauncherTile project={project} index={index} onOpen={() => navigate(`/projects/${project.id}`)} />
                   </div>
                 ))}
