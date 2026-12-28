@@ -1,10 +1,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import PageTransition from './PageTransition';
 import LauncherTile, { type LauncherProject } from './LauncherTile';
 import { getProjects } from '../lib/api';
-import { contactMailto, LINKEDIN_URL } from '../lib/contact';
 import { localized } from '../lib/localizedContent';
 import { useLanguage } from '../context/LanguageContext';
 import { useNetworkState } from '../context/NetworkStateContext';
@@ -50,7 +49,6 @@ export default function HomeView() {
   const showCases = case_studies_visible && cases.length > 0;
   const role = localized(intro, 'role', language);
   const tagline = localized(intro, 'tagline', language);
-  const footerLink = 'rounded-sm py-2 text-white/65 underline-offset-4 transition-colors hover:text-white hover:underline';
 
   return (
     <PageTransition>
@@ -114,14 +112,6 @@ export default function HomeView() {
               </div>
             </section>
           )}
-
-          <nav aria-label={t('profileLinks')} className="flex items-center gap-3 text-[1rem]">
-            <Link to="/about" className={footerLink}>{t('resume')}</Link>
-            <span aria-hidden="true" className="text-white/35">·</span>
-            <a href={LINKEDIN_URL} target="_blank" rel="noreferrer" className={footerLink}>LinkedIn</a>
-            <span aria-hidden="true" className="text-white/35">·</span>
-            <a href={contactMailto(language)} className={footerLink}>{t('contact')}</a>
-          </nav>
         </main>
       </div>
     </PageTransition>

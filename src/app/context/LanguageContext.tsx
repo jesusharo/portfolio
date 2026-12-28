@@ -8,8 +8,6 @@ const dictionary: Record<string, { en: string; es: string }> = {
   contact: { en: 'Contact', es: 'Contacto' },
   caseStudies: { en: 'Case Studies', es: 'Casos de estudio' },
   selectedProjects: { en: 'Selected Projects', es: 'Proyectos seleccionados' },
-  resume: { en: 'Resume', es: 'CV' },
-  profileLinks: { en: 'Resume and contact', es: 'CV y contacto' },
   home: { en: 'Home', es: 'Inicio' },
   open: { en: 'Open', es: 'Abrir' },
   nextPrevious: { en: 'Press next/previous keys to change between projects.', es: 'Presiona las teclas anterior/siguiente para cambiar de proyecto.' },
