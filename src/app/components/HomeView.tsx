@@ -9,8 +9,6 @@ import { useLanguage } from '../context/LanguageContext';
 import { useNetworkState } from '../context/NetworkStateContext';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
 
-const CASE_TILE = 150;
-const CASE_GAP = 32;
 const PROJECT_TILE = 184;
 const PROJECT_GAP = 12;
 
@@ -26,7 +24,7 @@ export default function HomeView() {
   const navigate = useNavigate();
   const { dataVersion } = useNetworkState();
   const { language, t } = useLanguage();
-  const { home_intro: intro, case_studies_visible, case_studies_grid_columns, projects_grid_columns, loading } = useSiteVisibility();
+  const { home_intro: intro, case_studies_visible, projects_grid_columns, loading } = useSiteVisibility();
   const [projects, setProjects] = useState<LauncherProject[]>([]);
   const [cases, setCases] = useState<LauncherProject[]>([]);
 
@@ -78,12 +76,10 @@ export default function HomeView() {
           {showCases && (
             <section className="flex w-full flex-col items-center gap-5" aria-label={t('caseStudies')}>
               <SectionTitle>{t('caseStudies')}</SectionTitle>
-              <div
-                className="flex w-full max-w-[332px] flex-wrap justify-center gap-x-5 gap-y-7 md:max-w-[var(--cases-width)] md:gap-x-8"
-                style={{ '--cases-width': `${case_studies_grid_columns * (CASE_TILE + CASE_GAP) - CASE_GAP}px` } as CSSProperties}
-              >
+              {/* Two per row, as wide as the project rows below (three cards, then four). */}
+              <div className="flex w-full max-w-[332px] flex-wrap justify-center gap-3 md:max-w-[576px] min-[59.25rem]:max-w-[772px]">
                 {cases.map((project, index) => (
-                  <div key={project.id} className="w-[calc((100%-1.25rem)/2)] md:w-[150px]">
+                  <div key={project.id} className="w-full md:w-[calc((100%-0.75rem)/2)]">
                     <LauncherTile
                       project={project}
                       index={index}

@@ -80,10 +80,7 @@ export default function ProjectList({ projects, type, onSelect, onListChange }: 
   const [savingColumns, setSavingColumns] = useState(false);
   const [columnsError, setColumnsError] = useState('');
 
-  const columnsKey = type === 'ui_project'
-    ? 'projects_grid_columns'
-    : 'case_studies_grid_columns';
-  const gridColumns = siteSettings?.[columnsKey] ?? 4;
+  const gridColumns = siteSettings?.projects_grid_columns ?? 4;
 
   useEffect(() => {
     let active = true;
@@ -121,7 +118,7 @@ export default function ProjectList({ projects, type, onSelect, onListChange }: 
   async function handleColumnsChange(columns: number) {
     if (!siteSettings || columns === gridColumns) return;
     const previous = siteSettings;
-    const next = { ...siteSettings, [columnsKey]: columns };
+    const next = { ...siteSettings, projects_grid_columns: columns };
     setSiteSettings(next);
     setSavingColumns(true);
     setColumnsError('');
@@ -154,6 +151,7 @@ export default function ProjectList({ projects, type, onSelect, onListChange }: 
 
   return (
     <div className="flex flex-col gap-2 h-full">
+      {type === 'ui_project' && (
       <div className="mb-2 flex items-center justify-between gap-3 rounded-[12px] border border-white/[0.08] bg-white/[0.03] px-3 py-2.5">
         <div className="flex items-center gap-2 text-[0.8rem] text-white/55 font-['Source_Sans_3',sans-serif]">
           <LayoutGrid size={15} strokeWidth={1.5} />
@@ -166,7 +164,7 @@ export default function ProjectList({ projects, type, onSelect, onListChange }: 
             onChange={event => handleColumnsChange(Number(event.target.value))}
             disabled={!siteSettings || savingColumns}
             className="rounded-[8px] border border-white/15 bg-[#202020] px-2.5 py-1.5 text-[0.78rem] text-white/75 outline-none focus:border-white/35 disabled:opacity-50"
-            aria-label={`${type === 'ui_project' ? 'UI Projects' : 'Case Studies'} desktop columns`}
+            aria-label="Project desktop columns"
           >
             {[2, 3, 4, 5].map(columns => (
               <option key={columns} value={columns}>{columns} columns</option>
@@ -174,6 +172,7 @@ export default function ProjectList({ projects, type, onSelect, onListChange }: 
           </select>
         </div>
       </div>
+      )}
       {columnsError && (
         <p className="-mt-1 mb-1 text-[0.72rem] text-red-300 font-['Source_Sans_3',sans-serif]">
           {columnsError}

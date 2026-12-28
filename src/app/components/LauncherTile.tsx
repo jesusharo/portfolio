@@ -16,7 +16,7 @@ interface Props {
   project: LauncherProject;
   index: number;
   onOpen: () => void;
-  /** Case studies use a larger tile with the name and context below; projects carry the name inside. */
+  /** Case studies use a larger card with a context line under the name. */
   variant?: 'case' | 'project';
   label?: string;
 }
@@ -30,54 +30,47 @@ export default function LauncherTile({ project, index, onOpen, variant = 'projec
   const color = project.background_color || '#333333';
   const textColor = readableTextColor(color);
 
+  const logo = project.logo_grid_image ? (
+    <img src={project.logo_grid_image} alt="" className="max-h-full max-w-full object-contain" />
+  ) : (
+    <span className={`font-bold leading-none opacity-80 ${isCase ? 'text-[3rem]' : 'text-[1.6rem]'}`}>{project.name[0]}</span>
+  );
+
   return (
     <motion.button
       type="button"
       onClick={onOpen}
       aria-label={[`${t('open')} ${project.name}`, label].filter(Boolean).join('. ')}
-      className="group flex w-full cursor-pointer flex-col items-center rounded-[26px] text-center outline-none"
+      className={`relative flex w-full cursor-pointer overflow-hidden border border-white/10 text-left shadow-[0_0_0_rgba(0,0,0,0)] outline-none transition-shadow duration-500 hover:shadow-[0_10px_34px_rgba(0,0,0,0.35)] focus-visible:ring-2 focus-visible:ring-white/70 ${
+        isCase
+          ? 'h-[148px] flex-col items-start justify-between rounded-[22px] p-5 md:h-[176px] md:p-6'
+          : 'h-[64px] items-center gap-1.5 rounded-[16px] px-2 min-[360px]:gap-2.5 min-[360px]:px-3 md:gap-3 md:px-3.5'
+      }`}
+      style={{ backgroundColor: withAlpha(color, 0.97), color: textColor }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      whileHover="hover"
-      whileTap="tap"
-      transition={{ duration: 0.35, delay: index * 0.05 }}
+      whileHover={desktopHover ? { scale: isCase ? 1.025 : 1.04 } : undefined}
+      whileTap={{ scale: 0.97 }}
+      transition={{
+        opacity: { duration: 0.35, delay: index * 0.05 },
+        scale: { duration: 0.5, ease: EASE },
+      }}
     >
-      <motion.span
-        className={`relative flex w-full items-center overflow-hidden border border-white/10 shadow-[0_0_0_rgba(0,0,0,0)] transition-shadow duration-500 group-hover:shadow-[0_10px_34px_rgba(0,0,0,0.35)] group-focus-visible:ring-2 group-focus-visible:ring-white/70 ${isCase ? 'aspect-[5/4] justify-center rounded-[26px]' : 'h-[64px] gap-1.5 rounded-[16px] px-2 min-[360px]:gap-2.5 min-[360px]:px-3 md:gap-3 md:px-3.5'}`}
-        style={{ backgroundColor: withAlpha(color, 0.97) }}
-        variants={{
-          hover: desktopHover ? { scale: isCase ? 1.06 : 1.04 } : {},
-          tap: { scale: 0.96 },
-        }}
-        transition={{ duration: 0.5, ease: EASE }}
-      >
-        <span className={`flex shrink-0 items-center justify-center ${isCase ? 'size-full' : 'size-7 min-[360px]:size-9 md:size-10'}`}>
-          {project.logo_grid_image ? (
-            <img
-              src={project.logo_grid_image}
-              alt=""
-              className={`object-contain ${isCase ? 'max-h-[60%] max-w-[60%]' : 'max-h-full max-w-full'}`}
-            />
-          ) : (
-            <span className={`font-bold opacity-80 ${isCase ? 'text-[3rem]' : 'text-[1.6rem]'}`} style={{ color: textColor }}>
-              {project.name[0]}
-            </span>
-          )}
-        </span>
-        {!isCase && (
-          <span
-            className="line-clamp-2 min-w-0 flex-1 text-left text-[0.78rem] font-semibold leading-[1.3] min-[360px]:text-[0.85rem] md:text-[0.95rem]"
-            style={{ color: textColor }}
-          >
+      {isCase ? (
+        <>
+          <span className="flex size-14 shrink-0 items-center justify-start md:size-16">{logo}</span>
+          <span className="flex w-full min-w-0 flex-col">
+            <span className="truncate text-[1.4rem] font-semibold leading-tight md:text-[1.6rem]">{project.name}</span>
+            {label && <span className="mt-0.5 truncate text-[0.95rem] font-normal leading-snug opacity-80 md:text-[1rem]">{label}</span>}
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="flex size-7 shrink-0 items-center justify-center min-[360px]:size-9 md:size-10">{logo}</span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-[0.78rem] font-semibold leading-[1.3] min-[360px]:text-[0.85rem] md:text-[0.95rem]">
             {project.name}
           </span>
-        )}
-      </motion.span>
-      {isCase && (
-        <span className="mt-3 text-[1.15rem] font-semibold leading-tight text-white">{project.name}</span>
-      )}
-      {isCase && label && (
-        <span className="mt-1 text-[0.85rem] font-normal leading-tight text-white/60">{label}</span>
+        </>
       )}
     </motion.button>
   );
