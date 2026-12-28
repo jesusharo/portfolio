@@ -46,9 +46,7 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
   const isActive = (path: string) =>
     path === '/agent'
       ? location.pathname === '/agent' || location.pathname.startsWith('/chat')
-      : path === '/'
-        ? location.pathname === '/' || location.pathname === '/projects'
-        : location.pathname === path;
+      : location.pathname === path;
 
   function renderBtn(link: typeof links[0], desktop: boolean) {
     const Icon = link.icon;

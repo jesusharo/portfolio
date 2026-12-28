@@ -47,8 +47,6 @@ function RootInner() {
 
   const isDetailRoute = /^\/(projects|cases)\/.+/.test(location.pathname);
   const isReviewRoute = location.pathname.startsWith('/review/');
-  // Close returns to where the project was opened from; case studies live in the home.
-  const listPath = location.state?.from ?? (location.pathname.startsWith('/cases') ? '/' : '/projects');
 
   // Clear background when leaving detail pages
   useEffect(() => {
@@ -179,7 +177,7 @@ function RootInner() {
         {/* Close (X) — only on project detail pages */}
         {isDetailRoute && (
           <motion.button
-            onClick={() => navigate(listPath)}
+            onClick={() => navigate('/')}
             className={iconBtn}
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}

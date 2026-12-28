@@ -12,6 +12,8 @@ import { useSiteVisibility } from '../hooks/useSiteVisibility';
 
 const CASE_TILE = 150;
 const CASE_GAP = 32;
+const PROJECT_TILE = 78;
+const PROJECT_GAP = 20;
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -25,7 +27,7 @@ export default function HomeView() {
   const navigate = useNavigate();
   const { dataVersion } = useNetworkState();
   const { language, t } = useLanguage();
-  const { home_intro: intro, case_studies_visible, case_studies_grid_columns, loading } = useSiteVisibility();
+  const { home_intro: intro, case_studies_visible, case_studies_grid_columns, projects_grid_columns, loading } = useSiteVisibility();
   const [projects, setProjects] = useState<LauncherProject[]>([]);
   const [cases, setCases] = useState<LauncherProject[]>([]);
 
@@ -45,18 +47,15 @@ export default function HomeView() {
   useEffect(() => { if (!loading) setReady(true); }, [loading]);
   if (!ready) return null;
 
-  const starred = projects.filter(project => project.featured);
-  const selected = starred.length ? starred : projects;
   const showCases = case_studies_visible && cases.length > 0;
   const role = localized(intro, 'role', language);
   const tagline = localized(intro, 'tagline', language);
-  const open = (path: string) => navigate(path, { state: { from: '/' } });
   const footerLink = 'rounded-sm py-2 text-white/65 underline-offset-4 transition-colors hover:text-white hover:underline';
 
   return (
     <PageTransition>
       <div className="absolute inset-0 overflow-y-auto overscroll-contain">
-        <main className="mx-auto flex min-h-full w-full max-w-[900px] flex-col items-center justify-center gap-10 px-5 pb-32 pt-16 md:gap-12 md:px-[88px] md:py-12">
+        <main className="mx-auto flex min-h-full w-full max-w-[900px] flex-col items-center justify-center gap-10 px-5 pb-32 pt-16 md:gap-9 md:px-[88px] md:py-6">
           {intro.visible && (intro.name || role || tagline) && (
             <motion.header
               className="flex flex-col items-center text-center"
@@ -92,7 +91,7 @@ export default function HomeView() {
                       index={index}
                       variant="case"
                       label={localized(project, 'home_label', language)}
-                      onOpen={() => open(`/cases/${project.id}`)}
+                      onOpen={() => navigate(`/cases/${project.id}`)}
                     />
                   </div>
                 ))}
@@ -100,17 +99,19 @@ export default function HomeView() {
             </section>
           )}
 
-          {selected.length > 0 && (
+          {projects.length > 0 && (
             <section className="flex w-full flex-col items-center gap-5" aria-label={t('selectedProjects')}>
               <SectionTitle>{t('selectedProjects')}</SectionTitle>
-              <div className="flex w-full max-w-[332px] flex-wrap justify-center gap-x-4 gap-y-5 md:max-w-[680px] md:gap-x-4">
-                {selected.map((project, index) => (
+              <div
+                className="flex w-full max-w-[332px] flex-wrap justify-center gap-x-4 gap-y-5 md:max-w-[var(--projects-width)] md:gap-x-5"
+                style={{ '--projects-width': `${projects_grid_columns * (PROJECT_TILE + PROJECT_GAP) - PROJECT_GAP}px` } as CSSProperties}
+              >
+                {projects.map((project, index) => (
                   <div key={project.id} className="w-[calc((100%-3rem)/4)] md:w-[78px]">
-                    <LauncherTile project={project} index={index} onOpen={() => open(`/projects/${project.id}`)} />
+                    <LauncherTile project={project} index={index} onOpen={() => navigate(`/projects/${project.id}`)} />
                   </div>
                 ))}
               </div>
-              <Link to="/projects" className={footerLink}>{t('viewAllProjects')}</Link>
             </section>
           )}
 

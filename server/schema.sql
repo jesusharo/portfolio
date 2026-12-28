@@ -33,9 +33,7 @@ ALTER TABLE projects ADD COLUMN IF NOT EXISTS description_alignment TEXT DEFAULT
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS description_es TEXT DEFAULT '';
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS review_token_hash TEXT DEFAULT NULL;
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS review_token_created_at TIMESTAMPTZ DEFAULT NULL;
--- Home launcher: starred projects appear under "Selected projects"; the label
--- is the short context line shown below a case study.
-ALTER TABLE projects ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT false;
+-- Home launcher: short context line shown below a case study.
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS home_label TEXT DEFAULT '';
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS home_label_es TEXT DEFAULT '';
 

@@ -137,7 +137,7 @@ router.put('/editor/:id', requireAuth, async (req, res) => {
   const allowed = [
     'name','subtitle','subtitle_es','slug','sort_order','hidden','background_color','accent_color','text_color',
     'logo_grid_image','logo_header_image','hero_image','hero_foreground_image','content_blocks','description',
-    'description_es','description_alignment','featured','home_label','home_label_es'
+    'description_es','description_alignment','home_label','home_label_es'
   ];
   const sets = [];
   const vals = [];
@@ -149,7 +149,6 @@ router.put('/editor/:id', requireAuth, async (req, res) => {
     else if (k === 'description' || k === 'description_es') sanitized = sanitizeMultilinePlainText(v);
     else if (k === 'text_color') sanitized = sanitizeHexColor(v);
     else if (k === 'description_alignment') sanitized = sanitizeTextAlign(v);
-    else if (k === 'featured') sanitized = v === true;
     else if (k === 'content_blocks') sanitized = JSON.stringify(sanitizeContentBlocks(v));
     else sanitized = v;
     sets.push(`${k} = $${i++}`);

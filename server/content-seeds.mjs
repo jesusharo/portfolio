@@ -6,12 +6,9 @@ import { pool } from './db.mjs';
 import { caseStudyDrafts } from './case-study-drafts.mjs';
 
 const SEEDS = {
-  // Stars for the home launcher's first "Selected projects".
-  'home-selected-projects': async client => {
-    await client.query('UPDATE projects SET featured = true WHERE id = ANY($1)', [[
-      'ekatena-mt10k9vh', 'next-mt3mnai5' /* Squid */, 'boletico-mt11csyx', 'mothership-mt3mc1pa',
-      'atentu-mt3jkxq3', 'ticktacktock-mt23aeoh', 'magmaconf-mtlx3b8p',
-    ]]);
+  // The home shows every project under the case studies, so its rows get wider.
+  'home-project-columns': async client => {
+    await client.query('UPDATE site_settings SET projects_grid_columns = 6 WHERE id = 1');
   },
   // Fill the first two case studies, only while they are still empty.
   'first-case-studies': async client => {

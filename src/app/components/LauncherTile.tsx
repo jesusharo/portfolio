@@ -8,7 +8,6 @@ export interface LauncherProject {
   name: string;
   background_color: string;
   logo_grid_image: string;
-  featured?: boolean;
   home_label?: string;
   home_label_es?: string;
 }

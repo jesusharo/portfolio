@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useState, useRef, type CSSProperties, type ReactNode } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router';
+import { useEffect, useLayoutEffect, useState, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useParams, useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import { ArrowLeft, ArrowRight, Plus, AlignLeft, Image as ImageIcon, X, LayoutGrid, GalleryHorizontal, SeparatorHorizontal, GripVertical, Globe, ListChecks, ChartNoAxesColumn, Lightbulb } from 'lucide-react';
 import {
@@ -209,12 +209,7 @@ function SortableContentSection({ id, className, children }: { id: string; class
 
 export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode; reviewMode?: boolean }) {
   const { id, token } = useParams<{ id: string; token: string }>();
-  const routerNavigate = useNavigate();
-  const location = useLocation();
-  // Carry the origin along when moving between projects, so Close returns there.
-  const navigate = useCallback((path: string, options?: { replace?: boolean }) => {
-    routerNavigate(path, { ...options, state: location.state });
-  }, [routerNavigate, location.state]);
+  const navigate = useNavigate();
   const {
     setNetworkState,
     setPageBackground,
@@ -234,7 +229,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
 
   const apiType = mode === 'projects' ? 'ui_project' : 'case_study';
   const detailPath = mode === 'projects' ? '/projects' : '/cases';
-  const listPath = location.state?.from ?? (mode === 'projects' ? '/projects' : '/');
+  const listPath = '/';
   const canEdit = editorMode && !reviewMode;
 
   // Authenticated editors can resolve hidden project details even before the
