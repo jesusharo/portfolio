@@ -95,12 +95,9 @@ const BLOCK_OPTIONS: { type: BlockType; label: string; Icon: React.ElementType }
 ];
 
 // Everything starts on the same left line as the home (--guide), where the background lights are centered.
-// Text keeps a comfortable reading measure; images and previews get more room.
+// Text, dividers and media share one column width.
 const PAGE_GUTTER = 'pl-[var(--guide)] pr-5 md:pr-12';
-const TEXT_WIDTH = 'w-full max-w-[680px]';
-const MEDIA_WIDTH = 'w-full max-w-[960px]';
-const MEDIA_BLOCKS: BlockType[] = ['image', 'imagegrid', 'carousel', 'sitepreview'];
-const blockWidth = (type: BlockType) => MEDIA_BLOCKS.includes(type) ? MEDIA_WIDTH : TEXT_WIDTH;
+const CONTENT_WIDTH = 'w-full max-w-[960px]';
 
 function newBlockId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -574,7 +571,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
 
         {/* ── Title ─────────────────────────────────────────────────────── */}
         <header className={`pt-4 md:pt-6 ${PAGE_GUTTER}`} style={{ color: textColor }}>
-          <div ref={titleRef} className={TEXT_WIDTH}>
+          <div ref={titleRef} className={CONTENT_WIDTH}>
             <h1 className="text-balance text-[2.3rem] font-bold leading-[1.1] tracking-[-0.015em] md:text-[3rem]">{item.name}</h1>
             {subtitle && (
               <p className="mt-2 text-balance text-[1.1rem] leading-snug opacity-75 md:text-[1.25rem]">{subtitle}</p>
@@ -584,12 +581,12 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
 
         {/* ── Hero image ────────────────────────────────────────────────── */}
         {(item.hero_image || mode === 'projects') && (
-        <div className={`pb-4 pt-8 ${PAGE_GUTTER}`}>
+        <div className={`pb-6 pt-10 ${PAGE_GUTTER}`}>
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className={`relative ${MEDIA_WIDTH}`}
+            className={`relative ${CONTENT_WIDTH}`}
           >
             {item.hero_image ? (
               <HeroParallax
@@ -630,7 +627,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
             style={{ textAlign: descriptionAlignment }}
           >
             {paragraphs.map((p, i) => (
-              <p key={i} className={`mb-4 text-[1.15rem] leading-[1.55] opacity-85 last:mb-0 md:text-[1.25rem] ${TEXT_WIDTH}`}
+              <p key={i} className={`mb-4 text-[1.15rem] leading-[1.55] opacity-85 last:mb-0 md:text-[1.25rem] ${CONTENT_WIDTH}`}
                 style={{ color: textColor }}>
                 {p}
               </p>
@@ -671,7 +668,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
                   strategy={verticalListSortingStrategy}
                 >
                   {contentBlocks.map((block, idx) => (
-                    <SortableContentSection key={block.id} id={block.id} className={blockWidth(block.type)}>
+                    <SortableContentSection key={block.id} id={block.id} className={CONTENT_WIDTH}>
 
                       {/* Delete button */}
                       <button
@@ -793,7 +790,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
               {contentBlocks.map(rawBlock => {
                 const block = localizeBlock(rawBlock);
                 return (
-                <div key={block.id} className={`mb-10 ${blockWidth(block.type)}`}>
+                <div key={block.id} className={`mb-10 ${CONTENT_WIDTH}`}>
                   {(block.type === 'facts' || block.type === 'metrics') && (
                     <ItemsBlock variant={block.type} items={block.items || []} color={textColor} />
                   )}

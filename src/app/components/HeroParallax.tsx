@@ -16,6 +16,54 @@ type MotionEventConstructor = typeof DeviceMotionEvent & {
   requestPermission?: () => Promise<'granted' | 'denied'>;
 };
 
+/** Visible part of an image, as fractions of its size. */
+interface Bounds { left: number; top: number; right: number; bottom: number }
+
+const FULL: Bounds = { left: 0, top: 0, right: 1, bottom: 1 };
+const SAMPLE_WIDTH = 240;
+const MAX_FIT_SCALE = 1.25;
+
+/** Project covers are exported with transparent margins; find where the artwork really starts and ends. */
+function visibleBounds(image: HTMLImageElement): Bounds {
+  try {
+    const width = SAMPLE_WIDTH;
+    const height = Math.max(1, Math.round((width * image.naturalHeight) / image.naturalWidth));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return FULL;
+    context.drawImage(image, 0, 0, width, height);
+    const { data } = context.getImageData(0, 0, width, height);
+    let left = width, top = height, right = 0, bottom = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        // Ignore soft shadows around the artwork.
+        if (data[(y * width + x) * 4 + 3] < 128) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x + 1);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y + 1);
+      }
+    }
+    if (right <= left) return FULL;
+    return { left: left / width, top: top / height, right: right / width, bottom: bottom / height };
+  } catch {
+    // Images from another origin cannot be read; show them as exported.
+    return FULL;
+  }
+}
+
+/** Scale and shift that make the artwork span the full column width. */
+function fitTransform(bounds: Bounds) {
+  const scale = Math.min(MAX_FIT_SCALE, 1 / (bounds.right - bounds.left));
+  return {
+    scale,
+    x: (0.5 - (bounds.left + bounds.right) / 2) * scale * 100,
+    y: (0.5 - (bounds.top + bounds.bottom) / 2) * scale * 100,
+  };
+}
+
 const MAX_SHIFT = 14;
 const GYRO_RANGE = 35;
 
@@ -32,13 +80,29 @@ export default function HeroParallax({ background, foreground, alt }: Props) {
   const backgroundDimensions = getImageDimensions(background);
   const [backgroundLoaded, setBackgroundLoaded] = useState(false);
   const [naturalDimensions, setNaturalDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [backgroundBounds, setBackgroundBounds] = useState<Bounds | null>(null);
+  const [foregroundBounds, setForegroundBounds] = useState<Bounds | null>(null);
+  const ready = backgroundLoaded && (!foreground || foregroundBounds !== null);
+  const fit = fitTransform(foreground && foregroundBounds && backgroundBounds
+    ? {
+      left: Math.min(backgroundBounds.left, foregroundBounds.left),
+      top: Math.min(backgroundBounds.top, foregroundBounds.top),
+      right: Math.max(backgroundBounds.right, foregroundBounds.right),
+      bottom: Math.max(backgroundBounds.bottom, foregroundBounds.bottom),
+    }
+    : backgroundBounds ?? FULL);
+  const placed = (factor: number) =>
+    `translate3d(calc(${fit.x}% + ${offset.x * factor}px), calc(${fit.y}% + ${offset.y * factor}px), 0) scale(${fit.scale})`;
   const resolvedDimensions = backgroundDimensions || naturalDimensions;
   const hasParallax = Boolean(background && foreground) && !reduceMotion;
 
   useEffect(() => {
     setBackgroundLoaded(false);
     setNaturalDimensions(null);
+    setBackgroundBounds(null);
   }, [background]);
+
+  useEffect(() => { setForegroundBounds(null); }, [foreground]);
 
   useEffect(() => {
     if (
@@ -202,7 +266,7 @@ export default function HeroParallax({ background, foreground, alt }: Props) {
           : '16 / 10',
       }}
     >
-      {!backgroundLoaded && (
+      {!ready && (
         <div
           aria-hidden="true"
           className="absolute inset-0 animate-pulse rounded-[12px] bg-gradient-to-br from-white/[0.025] via-white/[0.075] to-white/[0.025]"
@@ -226,15 +290,14 @@ export default function HeroParallax({ background, foreground, alt }: Props) {
               setNaturalDimensions({ width: naturalWidth, height: naturalHeight });
             }
           }
+          setBackgroundBounds(visibleBounds(event.currentTarget));
           setBackgroundLoaded(true);
         }}
         className={`block w-full h-full object-contain transition-opacity duration-300 ${hasParallax ? 'absolute inset-0' : ''}`}
         style={{
-          opacity: backgroundLoaded ? 1 : 0,
-          ...(hasParallax ? {
-            transform: `translate3d(${offset.x * 0.45}px, ${offset.y * 0.45}px, 0) scale(1.05)`,
-            transition: 'transform 180ms ease-out, opacity 300ms ease',
-          } : {}),
+          opacity: ready ? 1 : 0,
+          transform: placed(0.45),
+          transition: ready ? 'transform 180ms ease-out, opacity 300ms ease' : 'none',
         }}
       />
       {foreground && (
@@ -242,11 +305,14 @@ export default function HeroParallax({ background, foreground, alt }: Props) {
           src={foreground}
           alt=""
           aria-hidden="true"
+          onLoad={event => setForegroundBounds(visibleBounds(event.currentTarget))}
+          onError={() => setForegroundBounds(FULL)}
           className="absolute inset-0 block w-full h-full object-contain pointer-events-none"
-          style={hasParallax ? {
-            transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(1.05)`,
-            transition: 'transform 180ms ease-out',
-          } : undefined}
+          style={{
+            opacity: ready ? 1 : 0,
+            transform: placed(1),
+            transition: ready ? 'transform 180ms ease-out, opacity 300ms ease' : 'none',
+          }}
         />
       )}
     </div>
