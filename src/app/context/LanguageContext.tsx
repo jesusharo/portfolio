@@ -12,6 +12,8 @@ const dictionary: Record<string, { en: string; es: string }> = {
   open: { en: 'Open', es: 'Abrir' },
   previousCase: { en: 'Previous', es: 'Anterior' },
   nextCase: { en: 'Next', es: 'Siguiente' },
+  previousCaseStudy: { en: 'Previous case study', es: 'Caso de estudio anterior' },
+  nextCaseStudy: { en: 'Next case study', es: 'Siguiente caso de estudio' },
   nextPrevious: { en: 'Press next/previous keys to change between projects.', es: 'Presiona las teclas anterior/siguiente para cambiar de proyecto.' },
   swipe: { en: 'Swipe left/right to change project.', es: 'Desliza a la izquierda/derecha para cambiar de proyecto.' },
   unsaved: { en: 'Unsaved changes', es: 'Cambios sin guardar' },

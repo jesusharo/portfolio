@@ -1,7 +1,9 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import PageTransition from './PageTransition';
+import CaseCarousel from './CaseCarousel';
+import SectionTitle from './SectionTitle';
 import LauncherTile, { type LauncherProject } from './LauncherTile';
 import { getProjects } from '../lib/api';
 import { localized } from '../lib/localizedContent';
@@ -9,14 +11,6 @@ import { useLanguage } from '../context/LanguageContext';
 import { useNetworkState } from '../context/NetworkStateContext';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
 import { PROJECT_GAP, PROJECT_TILE, useContentGuide } from '../hooks/useContentGuide';
-
-function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="select-none text-[0.8rem] font-semibold uppercase tracking-[0.22em] text-white/60">
-      {children}
-    </h2>
-  );
-}
 
 export default function HomeView() {
   const navigate = useNavigate();
@@ -79,25 +73,7 @@ export default function HomeView() {
             </motion.header>
           )}
 
-          {showCases && (
-            <section className="flex w-full flex-col gap-4" aria-label={t('caseStudies')}>
-              <SectionTitle>{t('caseStudies')}</SectionTitle>
-              {/* Two per row; exactly three share one row so none is left alone. */}
-              <div className="flex w-full flex-wrap gap-3">
-                {cases.map((project, index) => (
-                  <div key={project.id} className={`w-full ${cases.length === 3 ? 'md:w-[calc((100%-1.5rem)/3)]' : 'md:w-[calc((100%-0.75rem)/2)]'}`}>
-                    <LauncherTile
-                      project={project}
-                      index={index}
-                      variant="case"
-                      label={localized(project, 'home_label', language)}
-                      onOpen={() => navigate(`/cases/${project.id}`)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          {showCases && <CaseCarousel cases={cases} onOpen={id => navigate(`/cases/${id}`)} />}
 
           {projects.length > 0 && (
             <section className="flex w-full flex-col gap-4" aria-label={t('selectedProjects')}>
