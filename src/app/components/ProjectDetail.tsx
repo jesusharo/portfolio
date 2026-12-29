@@ -15,6 +15,7 @@ import { useContentGuide } from '../hooks/useContentGuide';
 import { useNetworkState } from '../context/NetworkStateContext';
 import { getProjects, getEditorProjects, getReviewProject, updateProject } from '../lib/api';
 import { useLanguage } from '../context/LanguageContext';
+import CasePager from './CasePager';
 import RichTextEditor from './editor/RichTextEditor';
 import ImageDropZone from './editor/ImageDropZone';
 import ImageGridBlock, {
@@ -848,14 +849,26 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
           )}
         </div>
 
-        {/* ── Navigation instructions ────────────────────────────────────── */}
-        <div
-          className={`pb-32 pt-2 text-[0.7rem] uppercase tracking-[0.16em] opacity-45 md:pb-12 ${PAGE_GUTTER}`}
-          style={{ fontFamily: "'Source Sans 3', sans-serif", color: textColor }}
-        >
-           <p className="hidden md:block">{t('nextPrevious')}</p>
-           <p className="md:hidden">{t('swipe')}</p>
-        </div>
+        {/* ── Case pager, or navigation instructions on projects ─────────── */}
+        {mode === 'cases' && !reviewMode ? (
+          <div className={`pb-32 md:pb-16 ${PAGE_GUTTER}`}>
+            <CasePager
+              previous={prevItem}
+              next={nextItem}
+              position={currentIndex + 1}
+              total={items.length}
+              color={textColor}
+            />
+          </div>
+        ) : (
+          <div
+            className={`pb-32 pt-2 text-[0.7rem] uppercase tracking-[0.16em] opacity-45 md:pb-12 ${PAGE_GUTTER}`}
+            style={{ fontFamily: "'Source Sans 3', sans-serif", color: textColor }}
+          >
+             <p className="hidden md:block">{t('nextPrevious')}</p>
+             <p className="md:hidden">{t('swipe')}</p>
+          </div>
+        )}
 
         {/* ── Auto-save status toast ─────────────────────────────────────── */}
         <AnimatePresence>
