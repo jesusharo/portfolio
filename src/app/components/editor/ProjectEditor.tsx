@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { AlignJustify, AlignLeft, ArrowLeft, Check, Copy, Loader2, Share2, Trash2, X } from 'lucide-react';
 import { createProjectReviewLink, updateProject, deleteProject } from '../../lib/api';
 import ImageUploadField from './ImageUploadField';
+import { PROJECT_FACES } from '../../lib/cubeFaces';
 
 interface Project {
   id: string;
@@ -23,6 +24,7 @@ interface Project {
   hidden: boolean;
   home_label?: string;
   home_label_es?: string;
+  cube_face?: string;
 }
 
 interface Props {
@@ -70,6 +72,7 @@ export default function ProjectEditor({ project, onBack, onDeleted, onSaved }: P
         description_alignment: draft.description_alignment || 'left',
         home_label: draft.home_label || '',
         home_label_es: draft.home_label_es || '',
+        cube_face: draft.cube_face || 'products',
       });
       onSaved(updated);
     } catch {
@@ -186,6 +189,21 @@ export default function ProjectEditor({ project, onBack, onDeleted, onSaved }: P
                 onChange={e => set(contentLanguage === 'en' ? { home_label: e.target.value } : { home_label_es: e.target.value })}
                 placeholder="Short context below the name, e.g. Complex systems"
               />
+            </div>
+          )}
+          {draft.type !== 'case_study' && (
+            <div>
+              <label className={labelCls} htmlFor="cube-face">Cube face (version B)</label>
+              <select
+                id="cube-face"
+                className={inputCls}
+                value={draft.cube_face || 'products'}
+                onChange={e => set({ cube_face: e.target.value })}
+              >
+                {PROJECT_FACES.map(face => (
+                  <option key={face.id} value={face.id} className="bg-[#1c1c1c]">{face.title}</option>
+                ))}
+              </select>
             </div>
           )}
           <div>

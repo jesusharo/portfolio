@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { sanitizeContentBlocks } from './sanitize.mjs';
 import { DEFAULT_HOME_INTRO, normalizeHomeIntro } from './home-intro.mjs';
 import { caseStudyDrafts } from './case-study-drafts.mjs';
+import { CUBE_FACES, INITIAL_CUBE_FACES, sanitizeCubeFace } from './cube-faces.mjs';
 
 test('case study blocks keep their text and drop markup and unknown fields', () => {
   const [facts, callout] = sanitizeContentBlocks([
@@ -30,4 +31,12 @@ test('seeded case studies survive sanitizing unchanged', () => {
   for (const draft of caseStudyDrafts) {
     assert.deepEqual(sanitizeContentBlocks(draft.content_blocks), draft.content_blocks);
   }
+});
+
+test('cube faces only accept known values and each project starts on one face', () => {
+  assert.equal(sanitizeCubeFace('lab'), 'lab');
+  assert.equal(sanitizeCubeFace('top'), 'products');
+  assert.deepEqual(Object.keys(INITIAL_CUBE_FACES), CUBE_FACES);
+  const slugs = Object.values(INITIAL_CUBE_FACES).flat();
+  assert.equal(new Set(slugs).size, slugs.length);
 });

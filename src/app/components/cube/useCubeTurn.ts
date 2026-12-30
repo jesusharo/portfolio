@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { animate, useReducedMotion, type AnimationPlaybackControls } from 'motion/react';
+import { turnTo, type CubePosition, type Turn } from '../../lib/cubeFaces';
+
+type Axis = 'x' | 'y';
+
+/** Pixels before a press becomes a drag; below it, a press is still a click. */
+const DRAG_START = 7;
+/** Part of a quarter turn that is enough to complete it, and speed (px/ms) that completes a shorter one. */
+const TURN_AT = 0.33;
+const FLICK_SPEED = 0.35;
+
+interface Drag { pointer: number; x: number; y: number; from: number; axis: Axis | null; moved: boolean; last: number; time: number; speed: number }
+
+/** Dragging right or down is positive: it brings the left or the upper face to the front. */
+const slotFor = (axis: Axis, angle: number): Turn =>
+  axis === 'x' ? (angle > 0 ? 'left' : 'right') : (angle > 0 ? 'up' : 'down');
+
+interface Options {
+  initial: CubePosition;
+  size: number;
+  /** Draws one frame. The angle goes from -90 to 90 around a single axis. */
+  onFrame: (axis: Axis, angle: number, position: CubePosition) => void;
+  onSettle: (position: CubePosition) => void;
+}
+
+/** One quarter turn at a time, horizontal or vertical, that always ends with a face in front. */
+export function useCubeTurn({ initial, size, onFrame, onSettle }: Options) {
+  const reduceMotion = useReducedMotion() ?? false;
+  const [position, setPosition] = useState(initial);
+  const state = useRef({ axis: 'x' as Axis, angle: 0, position });
+  const running = useRef<AnimationPlaybackControls | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const suppressClick = useRef(false);
+
+  const draw = useCallback((axis: Axis, angle: number) => {
+    state.current.axis = axis;
+    state.current.angle = angle;
+    onFrame(axis, angle, state.current.position);
+  }, [onFrame]);
+
+  // The faces were just reassigned around the new front one: start again from zero before painting.
+  useLayoutEffect(() => {
+    state.current.position = position;
+    draw(state.current.axis, 0);
+  }, [position, draw]);
+
+  useEffect(() => () => running.current?.stop(), []);
+
+  const finish = useCallback((target: -90 | 0 | 90) => {
+    const { axis, angle } = state.current;
+    const done = () => {
+      running.current = null;
+      if (!target) return draw(axis, 0);
+      const next = turnTo(state.current.position, slotFor(axis, target));
+      setPosition(next);
+      onSettle(next);
+    };
+    running.current?.stop();
+    if (reduceMotion || angle === target) return done();
+    running.current = animate(angle, target, {
+      type: 'spring', stiffness: 170, damping: 26, restDelta: 0.05, restSpeed: 1,
+      onUpdate: value => draw(axis, Math.max(-90, Math.min(90, value))),
+      onComplete: done,
+    });
+  }, [draw, onSettle, reduceMotion]);
+
+  const turn = useCallback((slot: Turn) => {
+    if (running.current || drag.current) return;
+    const axis: Axis = slot === 'left' || slot === 'right' ? 'x' : 'y';
+    draw(axis, 0);
+    finish(slot === 'left' || slot === 'up' ? 90 : -90);
+  }, [draw, finish]);
+
+  function onPointerDown(event: ReactPointerEvent<HTMLElement>) {
+    if (drag.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    suppressClick.current = false;
+    // A field with text being edited keeps the pointer for selecting it.
+    const field = (event.target as HTMLElement).closest<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
+    if (field && field === document.activeElement && field.value) return;
+    // Grabbing a cube that is still moving holds it where it is.
+    const moving = running.current !== null;
+    running.current?.stop();
+    running.current = null;
+    const { axis, angle } = state.current;
+    drag.current = {
+      pointer: event.pointerId, x: event.clientX, y: event.clientY, from: angle,
+      axis: moving ? axis : null, moved: moving,
+      last: axis === 'x' ? event.clientX : event.clientY, time: event.timeStamp, speed: 0,
+    };
+    if (moving) event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: ReactPointerEvent<HTMLElement>) {
+    const current = drag.current;
+    if (!current || current.pointer !== event.pointerId) return;
+    const dx = event.clientX - current.x;
+    const dy = event.clientY - current.y;
+    if (!current.axis) {
+      if (Math.hypot(dx, dy) < DRAG_START) return;
+      // The first movement decides the axis, and the drag stays on it.
+      current.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+      current.moved = true;
+      current.x = event.clientX;
+      current.y = event.clientY;
+      current.last = current.axis === 'x' ? event.clientX : event.clientY;
+      current.time = event.timeStamp;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    const along = current.axis === 'x' ? event.clientX : event.clientY;
+    const elapsed = event.timeStamp - current.time;
+    if (elapsed > 0) {
+      current.speed = current.speed * 0.4 + ((along - current.last) / elapsed) * 0.6;
+      current.last = along;
+      current.time = event.timeStamp;
+    }
+    const distance = current.axis === 'x' ? event.clientX - current.x : event.clientY - current.y;
+    draw(current.axis, Math.max(-90, Math.min(90, current.from + (distance / size) * 90)));
+  }
+
+  function onPointerEnd(event: ReactPointerEvent<HTMLElement>) {
+    const current = drag.current;
+    if (!current || current.pointer !== event.pointerId) return;
+    drag.current = null;
+    if (!current.moved) return;
+    suppressClick.current = true;
+    const { angle } = state.current;
+    const direction = Math.sign(angle);
+    // A pause before letting go is not a flick.
+    const speed = event.type === 'pointercancel' || event.timeStamp - current.time > 80 ? 0 : current.speed * direction;
+    const completes = direction !== 0 && speed > -FLICK_SPEED && (speed > FLICK_SPEED || Math.abs(angle) > 90 * TURN_AT);
+    finish(completes ? (direction * 90) as 90 | -90 : 0);
+  }
+
+  /** Letting go over a project after dragging must not open it. */
+  function onClickCapture(event: { preventDefault(): void; stopPropagation(): void; detail: number }) {
+    if (!suppressClick.current || event.detail === 0) return;
+    suppressClick.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  return {
+    position,
+    turn,
+    handlers: { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd, onClickCapture },
+  };
+}

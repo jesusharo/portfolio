@@ -10,6 +10,7 @@ export interface LauncherProject {
   logo_grid_image: string;
   home_label?: string;
   home_label_es?: string;
+  cube_face?: string;
 }
 
 interface Props {

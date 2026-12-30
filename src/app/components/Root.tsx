@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { SquarePen, PenLine, Check, X } from 'lucide-react';
 import NetworkVisualization from './NetworkVisualization';
 import MainMenu from './MainMenu';
+import VersionSwitch from './VersionSwitch';
 import EditorDrawer from './editor/EditorDrawer';
 import { NetworkStateProvider, useNetworkState } from '../context/NetworkStateContext';
 import { triggerHaptic } from '../lib/haptics';
@@ -141,6 +142,7 @@ function RootInner() {
 
       {/* Navigation */}
       <MainMenu detailTextColor={detailTextColor} />
+      {location.pathname === '/' && <VersionSwitch />}
 
       {/* ── Top-right button cluster ─────────────────────────────────────── */}
       <div className="fixed top-5 right-5 z-40 flex items-center gap-2">

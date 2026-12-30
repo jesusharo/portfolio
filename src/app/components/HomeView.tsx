@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import PageTransition from './PageTransition';
+import CubeView from './cube/CubeView';
 import CaseCarousel from './CaseCarousel';
 import SectionTitle from './SectionTitle';
 import LauncherTile, { type LauncherProject } from './LauncherTile';
@@ -16,6 +17,11 @@ import { PROJECT_GAP, PROJECT_TILE, useContentGuide } from '../hooks/useContentG
 const SIDE_ARROWS_MIN_MARGIN = 140;
 
 export default function HomeView() {
+  const { homeVersion } = useNetworkState();
+  return homeVersion === 'b' ? <CubeView /> : <ListHome />;
+}
+
+function ListHome() {
   const navigate = useNavigate();
   const { dataVersion } = useNetworkState();
   const { language, t } = useLanguage();
@@ -48,7 +54,7 @@ export default function HomeView() {
   return (
     <PageTransition>
       <div className="absolute inset-0 overflow-y-auto overscroll-contain">
-        <main className="flex min-h-full w-full pb-32 pt-16 md:py-6" style={{ paddingLeft: guide.left }}>
+        <main className="flex min-h-full w-full pb-44 pt-16 md:py-6" style={{ paddingLeft: guide.left }}>
           {/* One column, centered on the page: everything inside starts on the shared guide line. */}
           <div
             className="flex flex-col justify-center gap-10 md:gap-9"

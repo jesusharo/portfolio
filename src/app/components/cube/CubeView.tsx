@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import PageTransition from '../PageTransition';
+import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
+import { useCubeTurn } from './useCubeTurn';
+import { useCubeSize } from './useCubeSize';
+import { getProjects } from '../../lib/api';
+import { localized } from '../../lib/localizedContent';
+import { faceText, PROJECT_FACES, slotsFor, type CubePosition, type FaceId, type ProjectFaceId, type Slot, type Turn } from '../../lib/cubeFaces';
+import type { LauncherProject } from '../LauncherTile';
+import { useLanguage } from '../../context/LanguageContext';
+import { useNetworkState } from '../../context/NetworkStateContext';
+import { useSiteVisibility } from '../../hooks/useSiteVisibility';
+
+const FACES: FaceId[] = [...PROJECT_FACES.map(face => face.id), 'about', 'contact'];
+
+/** Where each slot points: its rotation, and its normal as [x, y, z] with y down and z to the viewer. */
+const SLOTS: Record<Slot, { rotate: string; normal: [number, number, number] }> = {
+  front: { rotate: 'rotateY(0deg)', normal: [0, 0, 1] },
+  right: { rotate: 'rotateY(90deg)', normal: [1, 0, 0] },
+  back: { rotate: 'rotateY(180deg)', normal: [0, 0, -1] },
+  left: { rotate: 'rotateY(-90deg)', normal: [-1, 0, 0] },
+  up: { rotate: 'rotateX(90deg)', normal: [0, -1, 0] },
+  down: { rotate: 'rotateX(-90deg)', normal: [0, 1, 0] },
+};
+
+const KEYS: Record<string, Turn> = { ArrowLeft: 'right', ArrowRight: 'left', ArrowUp: 'down', ArrowDown: 'up' };
+
+/** The cube keeps its position while the visitor opens a project and comes back. */
+let lastPosition: CubePosition = { side: 0, pole: null };
+
+const isPole = (face: FaceId) => face === 'about' || face === 'contact';
+
+export default function CubeView() {
+  const { language, t } = useLanguage();
+  const { dataVersion } = useNetworkState();
+  const { home_intro: intro, case_studies_visible, loading } = useSiteVisibility();
+  const { size, depth } = useCubeSize();
+  const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[] }>({ projects: [], cases: [] });
+  const [turned, setTurned] = useState(false);
+  const cubeRef = useRef<HTMLDivElement>(null);
+  const contentRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
+  const shadeRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = (type: string) => getProjects(type).then(data => (Array.isArray(data) ? data : [])).catch(() => []);
+    Promise.all([load('ui_project'), load('case_study')]).then(([projects, cases]) => {
+      if (!cancelled) setItems({ projects, cases });
+    });
+    return () => { cancelled = true; };
+  }, [dataVersion]);
+
+  const byFace = useMemo(() => {
+    const faces: Record<ProjectFaceId, CubeProject[]> = { case_studies: [], products: [], visual_work: [], lab: [] };
+    if (case_studies_visible) faces.case_studies = items.cases.map(item => ({ ...item, path: `/cases/${item.id}` }));
+    // A project with the same name as a visible case study gives way to it.
+    const caseNames = new Set(faces.case_studies.map(item => item.name.trim().toLowerCase()));
+    for (const item of items.projects) {
+      const face = faces[item.cube_face as ProjectFaceId] ? item.cube_face as ProjectFaceId : 'products';
+      if (face === 'case_studies' && caseNames.has(item.name.trim().toLowerCase())) continue;
+      faces[face].push({ ...item, path: `/projects/${item.id}` });
+    }
+    return faces;
+  }, [items, case_studies_visible]);
+
+  // Every face has the same grid, like the real thing. It grows when a face runs out of stickers.
+  const most = Math.max(...Object.values(byFace).map(list => list.length));
+  let columns = 3;
+  while (columns * (columns - 1) < most) columns += 1;
+  const gap = Math.round(size * 0.016);
+  const cell = (size - gap * (columns + 1)) / columns;
+
+  const onFrame = useCallback((axis: 'x' | 'y', angle: number, position: CubePosition) => {
+    const radians = (angle * Math.PI) / 180;
+    const [sin, cos] = [Math.sin(radians), Math.cos(radians)];
+    if (cubeRef.current) {
+      // Turning moves an edge towards the viewer: the cube steps back so that it never grows over the page.
+      const back = (size / 2) * (Math.abs(sin) + cos);
+      cubeRef.current.style.transform = `translateZ(${-back}px) ${axis === 'x' ? `rotateY(${angle}deg)` : `rotateX(${-angle}deg)`}`;
+    }
+    const slots = slotsFor(position);
+    for (const slot of Object.keys(slots) as Slot[]) {
+      const face = slots[slot];
+      const [x, y, z] = SLOTS[slot].normal;
+      const facing = axis === 'x' ? z * cos - x * sin : z * cos - y * sin;
+      const upward = axis === 'x' ? -y : z * sin - y * cos;
+      const shade = shadeRefs.current[face];
+      if (shade) shade.style.opacity = String((1 - Math.max(0, facing)) * (upward > 0.5 ? 0.2 : 0.42));
+      const content = contentRefs.current[face];
+      if (!content) continue;
+      // Faces that spin in place would end up sideways: they fade out and return upright after the turn.
+      const spins = axis === 'x' ? y !== 0 : x !== 0;
+      content.style.opacity = String(isPole(face) ? Math.max(0, facing) : spins ? 1 - Math.abs(sin) : 1);
+    }
+  }, [size]);
+
+  const onSettle = useCallback((position: CubePosition) => { lastPosition = position; setTurned(true); }, []);
+  const { position, turn, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle });
+
+  const slots = slotsFor(position);
+  const slotOf = Object.fromEntries(Object.entries(slots).map(([slot, face]) => [face, slot])) as Record<FaceId, Slot>;
+
+  // Faces that spun in place during a vertical turn fade back in, now upright.
+  const previousPole = useRef(position.pole);
+  useEffect(() => {
+    if (previousPole.current === position.pole) return;
+    previousPole.current = position.pole;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const face of FACES) {
+      if (face !== slots.front && !isPole(face)) contentRefs.current[face]?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, easing: 'ease-out' });
+    }
+  }, [position]);
+
+  function onKeyDown(event: KeyboardEvent) {
+    const slot = KEYS[event.key];
+    if (!slot || event.altKey || event.ctrlKey || event.metaKey || (event.target as HTMLElement).closest('input, textarea')) return;
+    event.preventDefault();
+    // The face that had the focus turns away, so the cube takes it.
+    cubeRef.current?.parentElement?.focus({ preventScroll: true });
+    turn(slot);
+  }
+
+  const frontTitle = slots.front === 'about' || slots.front === 'contact'
+    ? t(slots.front)
+    : faceText(PROJECT_FACES.find(face => face.id === slots.front)!, language).title;
+  const role = localized(intro, 'role', language);
+
+  return (
+    <PageTransition>
+      <main className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[168px] pt-4 md:pb-6 md:pt-6">
+        <div style={{ width: size, marginRight: depth }}>
+          <header className="min-h-[48px]">
+            {!loading && intro.visible && (
+              <>
+                <h1 className="text-[1rem] font-normal leading-snug text-white">{intro.name}</h1>
+                <p className="text-[1.25rem] font-normal leading-snug text-[#d25d5f] md:text-[1.35rem]">{role}</p>
+              </>
+            )}
+          </header>
+          {/* The viewpoint is above and to the right, so the front face stays flat and two more show their edge. */}
+          <div
+            role="group"
+            aria-roledescription="cube"
+            aria-label={t('cube')}
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            {...handlers}
+            className="relative cursor-grab touch-none select-none rounded-[6px] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60 active:cursor-grabbing [-webkit-touch-callout:none]"
+            style={{
+              '--size': `${size}px`, '--cell': `${cell}px`, '--gap': `${gap}px`,
+              width: size, height: size, marginTop: depth + 14,
+              perspective: size * 3.2, perspectiveOrigin: '150% -50%',
+            } as CSSProperties}
+          >
+            <div ref={cubeRef} className="absolute inset-0 will-change-transform [transform-style:preserve-3d]">
+              {FACES.map(face => {
+                const slot = slotOf[face];
+                const grid: CSSProperties = {
+                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${columns}, minmax(0, 1fr))`,
+                };
+                return (
+                  <section
+                    key={face}
+                    aria-hidden={slot !== 'front' || undefined}
+                    // React 18 has no `inert` prop: an empty string sets the attribute.
+                    {...(slot !== 'front' ? { inert: '' } as object : {})}
+                    className="absolute inset-0 bg-[#0b0b0b] [backface-visibility:hidden]"
+                    style={{ transform: `${SLOTS[slot].rotate} translateZ(${size / 2}px)` }}
+                  >
+                    <div aria-hidden="true" className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
+                      {Array.from({ length: columns * columns }, (_, index) => <span key={index} className="rounded-[calc(var(--cell)*0.09)] bg-[#2b2b2b]" />)}
+                    </div>
+                    <div ref={node => { contentRefs.current[face] = node; }} className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
+                      {face === 'about' ? <AboutFace intro={intro} />
+                        : face === 'contact' ? <ContactFace />
+                        : <ProjectFace face={face} projects={byFace[face]} />}
+                    </div>
+                    <div ref={node => { shadeRefs.current[face] = node; }} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black opacity-0" />
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+          <p aria-hidden={turned} className={`mt-4 text-center text-[0.9rem] text-white/55 transition-opacity duration-500 ${turned ? 'opacity-0' : ''}`}>{t('dragToTurn')}</p>
+          <p className="sr-only" aria-live="polite">{frontTitle}</p>
+        </div>
+      </main>
+    </PageTransition>
+  );
+}
