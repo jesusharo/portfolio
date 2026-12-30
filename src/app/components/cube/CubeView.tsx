@@ -153,9 +153,11 @@ export default function CubeView() {
               aria-label={t('cube')}
               tabIndex={0}
               {...handlers}
-              className="relative cursor-grab touch-none select-none rounded-[6px] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60 active:cursor-grabbing [-webkit-touch-callout:none]"
+              className="relative cursor-grab touch-none select-none rounded-[var(--corner)] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60 active:cursor-grabbing [-webkit-touch-callout:none]"
               style={{
                 '--size': `${size}px`, '--cell': `${cell}px`, '--gap': `${gap}px`,
+                // Concentric with the corners of the stickers.
+                '--corner': 'calc(var(--cell) * 0.09 + var(--gap))',
                 width: size, height: size,
                 perspective: size * 3.2, perspectiveOrigin: '50% 50%',
               } as CSSProperties}
@@ -173,7 +175,7 @@ export default function CubeView() {
                       aria-hidden={slot !== 'front' || undefined}
                       // React 18 has no `inert` prop: an empty string sets the attribute.
                       {...(slot !== 'front' ? { inert: '' } as object : {})}
-                      className="absolute inset-0 bg-[#0b0b0b] [backface-visibility:hidden]"
+                      className="absolute inset-0 overflow-hidden rounded-[var(--corner)] bg-[#0b0b0b] [backface-visibility:hidden]"
                       style={{ transform: `${SLOTS[slot].rotate} translateZ(${size / 2}px)` }}
                     >
                       <div aria-hidden="true" className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
