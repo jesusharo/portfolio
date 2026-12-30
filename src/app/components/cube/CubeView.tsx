@@ -29,7 +29,9 @@ const KEYS: Record<string, Turn> = { ArrowLeft: 'left', ArrowRight: 'right', Arr
 /** The cube keeps its position while the visitor opens a project and comes back. */
 let lastPosition: CubePosition = { side: 0, pole: null };
 
-const isPole = (face: FaceId) => face === 'about' || face === 'contact';
+/** Plain sides of the cube, lit from above. */
+const TOP_COLOR = '#3f3f3f';
+const SIDE_COLOR = '#2f2f2f';
 
 export default function CubeView() {
   const { language, t } = useLanguage();
@@ -38,7 +40,7 @@ export default function CubeView() {
   const { size, depth, phone } = useCubeSize();
   const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[] }>({ projects: [], cases: [] });
   const cubeRef = useRef<HTMLDivElement>(null);
-  const contentRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
+  const coverRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
   const shadeRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
 
   useEffect(() => {
@@ -82,15 +84,14 @@ export default function CubeView() {
     for (const slot of Object.keys(slots) as Slot[]) {
       const face = slots[slot];
       const [x, y, z] = SLOTS[slot].normal;
-      const facing = axis === 'x' ? z * cos - x * sin : z * cos - y * sin;
-      const upward = axis === 'x' ? -y : z * sin - y * cos;
+      const facing = Math.max(0, axis === 'x' ? z * cos - x * sin : z * cos - y * sin);
       const shade = shadeRefs.current[face];
-      if (shade) shade.style.opacity = String((1 - Math.max(0, facing)) * (upward > 0.5 ? 0.2 : 0.42));
-      const content = contentRefs.current[face];
-      if (!content) continue;
-      // Faces that spin in place would end up sideways: they fade out and return upright after the turn.
-      const spins = axis === 'x' ? y !== 0 : x !== 0;
-      content.style.opacity = String(isPole(face) ? Math.max(0, facing) : spins ? 1 - Math.abs(sin) : 1);
+      if (shade) shade.style.opacity = String((1 - facing) * 0.42);
+      const cover = coverRefs.current[face];
+      if (!cover) continue;
+      // Only the front face shows what it holds: the others are plain sides until they turn towards the viewer.
+      cover.style.opacity = String(1 - Math.min(1, facing / 0.3));
+      cover.style.backgroundColor = y !== 0 || (axis === 'y' && x === 0) ? TOP_COLOR : SIDE_COLOR;
     }
   }, [size]);
 
@@ -108,17 +109,6 @@ export default function CubeView() {
 
   const slots = slotsFor(position);
   const slotOf = Object.fromEntries(Object.entries(slots).map(([slot, face]) => [face, slot])) as Record<FaceId, Slot>;
-
-  // Faces that spun in place during a vertical turn fade back in, now upright.
-  const previousPole = useRef(position.pole);
-  useEffect(() => {
-    if (previousPole.current === position.pole) return;
-    previousPole.current = position.pole;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    for (const face of FACES) {
-      if (face !== slots.front && !isPole(face)) contentRefs.current[face]?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, easing: 'ease-out' });
-    }
-  }, [position]);
 
   function onKeyDown(event: KeyboardEvent) {
     const slot = KEYS[event.key];
@@ -185,12 +175,13 @@ export default function CubeView() {
                       <div aria-hidden="true" className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
                         {Array.from({ length: columns * columns }, (_, index) => <span key={index} className="rounded-[calc(var(--cell)*0.09)] bg-[#2b2b2b]" />)}
                       </div>
-                      <div ref={node => { contentRefs.current[face] = node; }} className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
+                      <div className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
                         {face === 'about' ? <AboutFace intro={intro} />
                           : face === 'contact' ? <ContactFace />
                           : <ProjectFace face={face} projects={byFace[face]} />}
                       </div>
                       <div ref={node => { shadeRefs.current[face] = node; }} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black opacity-0" />
+                      <div ref={node => { coverRefs.current[face] = node; }} aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-0" />
                     </section>
                   );
                 })}
