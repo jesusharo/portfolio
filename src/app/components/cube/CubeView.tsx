@@ -187,7 +187,7 @@ export default function CubeView() {
                       aria-hidden={slot !== 'front' || undefined}
                       // React 18 has no `inert` prop: an empty string sets the attribute.
                       {...(slot !== 'front' ? { inert: '' } as object : {})}
-                      className="absolute inset-0 overflow-hidden rounded-[var(--corner)] bg-[#0b0b0b] [backface-visibility:hidden]"
+                      className="absolute inset-0 overflow-hidden rounded-[var(--corner)] bg-[#1c1c1c] [backface-visibility:hidden]"
                       style={{ transform: `${SLOTS[slot].rotate} translateZ(${size / 2}px)` }}
                     >
                       <div aria-hidden="true" className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>

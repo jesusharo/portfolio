@@ -90,7 +90,7 @@ export function AboutFace({ intro }: { intro: HomeIntro }) {
   return (
     <>
       <FaceHeader face="about" title={intro.name || 'Jesús Haro'} tagline={localized(intro, 'role', language)} />
-      <div className="flex min-h-0 min-w-0 flex-col gap-[var(--gap)] bg-[#0b0b0b]" style={{ gridColumn: '1 / -1', gridRow: '2 / -1' }}>
+      <div className="flex min-h-0 min-w-0 flex-col gap-[var(--gap)] bg-[#1c1c1c]" style={{ gridColumn: '1 / -1', gridRow: '2 / -1' }}>
         <p className={`${DARK_STICKER} ${BODY_TEXT} min-h-0 flex-1 p-[calc(var(--cell)*0.14)] text-white/75`}>
           {es
             ? 'Diseñador sénior de producto con más de 15 años creando productos B2B de principio a fin: investigación, arquitectura de información, prototipado y entrega a ingeniería.'
