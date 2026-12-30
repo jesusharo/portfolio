@@ -42,6 +42,17 @@ export function slotsFor({ side, pole }: CubePosition): Record<Slot, FaceId> {
   return { ...sides, front: near, back: far, up: 'about', down: 'contact' };
 }
 
+/** Next quarter turn on the way to a face, or null when it is already in front. */
+export function turnTowards(position: CubePosition, target: FaceId): Turn | null {
+  const slots = slotsFor(position);
+  const slot = (Object.keys(slots) as Slot[]).find(key => slots[key] === target)!;
+  if (slot === 'front') return null;
+  if (slot !== 'back') return slot;
+  // The opposite face is two turns away: About is reached going up and Contact going down.
+  if (target === 'about') return 'up';
+  return target === 'contact' ? 'down' : 'right';
+}
+
 /** Position after bringing the face in the given slot to the front. */
 export function turnTo(position: CubePosition, slot: Turn): CubePosition {
   const face = slotsFor(position)[slot];

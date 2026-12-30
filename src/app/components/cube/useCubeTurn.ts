@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { animate, useReducedMotion, type AnimationPlaybackControls } from 'motion/react';
-import { turnTo, type CubePosition, type Turn } from '../../lib/cubeFaces';
+import { turnTo, turnTowards, type CubePosition, type FaceId, type Turn } from '../../lib/cubeFaces';
 
 type Axis = 'x' | 'y';
 
@@ -22,16 +22,20 @@ interface Options {
   /** Draws one frame. The angle goes from -90 to 90 around a single axis. */
   onFrame: (axis: Axis, angle: number, position: CubePosition) => void;
   onSettle: (position: CubePosition) => void;
+  /** The cube stopped, whether or not another face came to the front. */
+  onRest: (position: CubePosition) => void;
 }
 
 /** One quarter turn at a time, horizontal or vertical, that always ends with a face in front. */
-export function useCubeTurn({ initial, size, onFrame, onSettle }: Options) {
+export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Options) {
   const reduceMotion = useReducedMotion() ?? false;
   const [position, setPosition] = useState(initial);
   const state = useRef({ axis: 'x' as Axis, angle: 0, position });
   const running = useRef<AnimationPlaybackControls | null>(null);
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
+  /** Face to reach, in one or two turns. Grabbing the cube cancels it. */
+  const target = useRef<FaceId | null>(null);
 
   const draw = useCallback((axis: Axis, angle: number) => {
     state.current.axis = axis;
@@ -47,30 +51,55 @@ export function useCubeTurn({ initial, size, onFrame, onSettle }: Options) {
 
   useEffect(() => () => running.current?.stop(), []);
 
-  const finish = useCallback((target: -90 | 0 | 90) => {
+  const finish = useCallback((end: -90 | 0 | 90) => {
     const { axis, angle } = state.current;
+    const next = end ? turnTo(state.current.position, slotFor(axis, end)) : state.current.position;
+    // A turn that leads into another one does not wait for the last bit of the spring.
+    const continues = target.current !== null && turnTowards(next, target.current) !== null;
     const done = () => {
       running.current = null;
-      if (!target) return draw(axis, 0);
-      const next = turnTo(state.current.position, slotFor(axis, target));
+      if (!end) {
+        draw(axis, 0);
+        return advance.current();
+      }
       setPosition(next);
       onSettle(next);
     };
     running.current?.stop();
-    if (reduceMotion || angle === target) return done();
-    running.current = animate(angle, target, {
-      type: 'spring', stiffness: 170, damping: 26, restDelta: 0.05, restSpeed: 1,
+    if (reduceMotion || angle === end) return done();
+    running.current = animate(angle, end, {
+      type: 'spring', stiffness: 170, damping: 26, restDelta: continues ? 1.5 : 0.05, restSpeed: continues ? 60 : 1,
       onUpdate: value => draw(axis, Math.max(-90, Math.min(90, value))),
       onComplete: done,
     });
   }, [draw, onSettle, reduceMotion]);
 
-  const turn = useCallback((slot: Turn) => {
-    if (running.current || drag.current) return;
+  const start = useCallback((slot: Turn) => {
     const axis: Axis = slot === 'left' || slot === 'right' ? 'x' : 'y';
     draw(axis, 0);
     finish(slot === 'left' || slot === 'up' ? 90 : -90);
   }, [draw, finish]);
+
+  // Runs each time the cube stops: turns again if the requested face is not in front yet.
+  const advance = useRef(() => {});
+  advance.current = () => {
+    const slot = target.current && turnTowards(state.current.position, target.current);
+    if (slot) return start(slot);
+    target.current = null;
+    onRest(state.current.position);
+  };
+
+  // After a turn, once the faces are in their new places.
+  useEffect(() => { advance.current(); }, [position]);
+
+  const turn = useCallback((slot: Turn) => {
+    if (!running.current && !drag.current) start(slot);
+  }, [start]);
+
+  const goTo = useCallback((face: FaceId) => {
+    target.current = face;
+    if (!running.current && !drag.current) advance.current();
+  }, []);
 
   function onPointerDown(event: ReactPointerEvent<HTMLElement>) {
     if (drag.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -82,6 +111,7 @@ export function useCubeTurn({ initial, size, onFrame, onSettle }: Options) {
     const moving = running.current !== null;
     running.current?.stop();
     running.current = null;
+    target.current = null;
     const { axis, angle } = state.current;
     drag.current = {
       pointer: event.pointerId, x: event.clientX, y: event.clientY, from: angle,
@@ -144,6 +174,7 @@ export function useCubeTurn({ initial, size, onFrame, onSettle }: Options) {
   return {
     position,
     turn,
+    goTo,
     handlers: { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd, onClickCapture },
   };
 }

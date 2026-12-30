@@ -4,6 +4,11 @@ import type { SVGProps } from 'react';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
 import { useLanguage } from '../context/LanguageContext';
 import { contactMailto } from '../lib/contact';
+import { useNetworkState } from '../context/NetworkStateContext';
+import type { FaceId } from '../lib/cubeFaces';
+
+/** In version B these buttons turn the cube to a face instead of opening a page. */
+const CUBE_FACE: Record<string, FaceId> = { home: 'case_studies', about: 'about', contact: 'contact' };
 
 function AboutMeIcon({ className, style }: SVGProps<SVGSVGElement>) {
   return (
@@ -33,6 +38,8 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
   const location = useLocation();
   const { agent_visible, loading } = useSiteVisibility();
   const { language, toggleLanguage, t } = useLanguage();
+  const { homeVersion, cubeFront, requestCubeFace } = useNetworkState();
+  const isCube = homeVersion === 'b';
 
   const links = [
     { id: 'home',     label: t('home'),         icon: LayoutGrid,  path: '/' },
@@ -43,19 +50,34 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
     link.id !== 'agent' || (agent_visible && !loading)
   );
 
-  const isActive = (path: string) =>
-    path === '/agent'
+  // Any of the project faces belongs to Home.
+  const cubeSection = cubeFront === 'about' || cubeFront === 'contact' ? cubeFront : 'home';
+
+  const isActive = ({ id, path }: typeof links[0]) =>
+    isCube && location.pathname === '/'
+      ? id === cubeSection
+      : path === '/agent'
       ? location.pathname === '/agent' || location.pathname.startsWith('/chat')
       : location.pathname === path;
 
+  function open({ id, path }: typeof links[0]) {
+    if (isCube && CUBE_FACE[id]) {
+      requestCubeFace(CUBE_FACE[id]);
+      if (location.pathname !== '/') navigate('/');
+    } else if (id === 'contact') {
+      window.location.href = contactMailto(language);
+    } else {
+      navigate(path);
+    }
+  }
+
   function renderBtn(link: typeof links[0], desktop: boolean) {
     const Icon = link.icon;
-    const active = isActive(link.path);
-    const isContact = link.id === 'contact';
+    const active = isActive(link);
     return (
       <button
         key={link.id}
-        onClick={() => isContact ? window.location.href = contactMailto(language) : navigate(link.path)}
+        onClick={() => open(link)}
         aria-label={link.label}
         aria-current={active ? 'page' : undefined}
         className={`${desktop ? 'group relative' : ''} cursor-pointer flex items-center justify-center rounded-full transition-all duration-200 ${

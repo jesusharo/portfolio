@@ -32,7 +32,7 @@ const isPole = (face: FaceId) => face === 'about' || face === 'contact';
 
 export default function CubeView() {
   const { language, t } = useLanguage();
-  const { dataVersion } = useNetworkState();
+  const { dataVersion, setCubeFront, cubeRequest, requestCubeFace } = useNetworkState();
   const { home_intro: intro, case_studies_visible, loading } = useSiteVisibility();
   const { size, depth } = useCubeSize();
   const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[] }>({ projects: [], cases: [] });
@@ -95,7 +95,16 @@ export default function CubeView() {
   }, [size]);
 
   const onSettle = useCallback((position: CubePosition) => { lastPosition = position; setTurned(true); }, []);
-  const { position, turn, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle });
+  const onRest = useCallback((position: CubePosition) => setCubeFront(slotsFor(position).front), [setCubeFront]);
+  const { position, turn, goTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle, onRest });
+
+  // The menu asks for a face; the menu marks it right away, while the cube turns.
+  useEffect(() => {
+    if (!cubeRequest) return;
+    requestCubeFace(null);
+    setCubeFront(cubeRequest);
+    goTo(cubeRequest);
+  }, [cubeRequest, goTo, requestCubeFace, setCubeFront]);
 
   const slots = slotsFor(position);
   const slotOf = Object.fromEntries(Object.entries(slots).map(([slot, face]) => [face, slot])) as Record<FaceId, Slot>;
