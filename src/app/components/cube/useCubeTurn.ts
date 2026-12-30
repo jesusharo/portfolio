@@ -110,6 +110,16 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Option
     if (!running.current && !drag.current) advance.current();
   }, []);
 
+  /** Puts a face in front without turning, for when nobody can see the cube. */
+  const jumpTo = useCallback((next: CubePosition) => {
+    running.current?.stop();
+    running.current = null;
+    target.current = null;
+    queued.current = null;
+    setPosition(next);
+    onSettle(next);
+  }, [onSettle]);
+
   function onPointerDown(event: ReactPointerEvent<HTMLElement>) {
     if (drag.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
     suppressClick.current = false;
@@ -185,6 +195,7 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Option
     position,
     turn,
     goTo,
+    jumpTo,
     handlers: { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd, onClickCapture },
   };
 }

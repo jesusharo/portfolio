@@ -10,6 +10,7 @@ import { faceText, PROJECT_FACES, slotsFor, type CubePosition, type FaceId, type
 import type { LauncherProject } from '../LauncherTile';
 import { useLanguage } from '../../context/LanguageContext';
 import { useNetworkState } from '../../context/NetworkStateContext';
+import { useProjectZoom } from '../../context/ProjectZoomContext';
 import { useSiteVisibility } from '../../hooks/useSiteVisibility';
 
 const FACES: FaceId[] = [...PROJECT_FACES.map(face => face.id), 'about', 'contact'];
@@ -37,8 +38,9 @@ export default function CubeView() {
   const { language, t } = useLanguage();
   const { dataVersion, setCubeFront, cubeRequest, requestCubeFace } = useNetworkState();
   const { home_intro: intro, case_studies_visible, loading } = useSiteVisibility();
+  const { closing, shrinkTo } = useProjectZoom();
   const { size, phone } = useCubeSize();
-  const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[] }>({ projects: [], cases: [] });
+  const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[]; loaded: boolean }>({ projects: [], cases: [], loaded: false });
   const cubeRef = useRef<HTMLDivElement>(null);
   const shadeRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
 
@@ -46,7 +48,7 @@ export default function CubeView() {
     let cancelled = false;
     const load = (type: string) => getProjects(type).then(data => (Array.isArray(data) ? data : [])).catch(() => []);
     Promise.all([load('ui_project'), load('case_study')]).then(([projects, cases]) => {
-      if (!cancelled) setItems({ projects, cases });
+      if (!cancelled) setItems({ projects, cases, loaded: true });
     });
     return () => { cancelled = true; };
   }, [dataVersion]);
@@ -91,7 +93,7 @@ export default function CubeView() {
 
   const onSettle = useCallback((position: CubePosition) => { lastPosition = position; }, []);
   const onRest = useCallback((position: CubePosition) => setCubeFront(slotsFor(position).front), [setCubeFront]);
-  const { position, turn, goTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle, onRest });
+  const { position, turn, goTo, jumpTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle, onRest });
 
   // The menu asks for a face; the menu marks it right away, while the cube turns.
   useEffect(() => {
@@ -103,6 +105,16 @@ export default function CubeView() {
 
   const slots = slotsFor(position);
   const slotOf = Object.fromEntries(Object.entries(slots).map(([slot, face]) => [face, slot])) as Record<FaceId, Slot>;
+
+  // Coming back from a project, the screen shrinks into its square, on whichever face it is:
+  // the visitor may have moved on to another project before closing.
+  useEffect(() => {
+    if (!closing || !items.loaded || loading) return;
+    const side = PROJECT_FACES.findIndex(face => byFace[face.id].some(project => project.path === closing));
+    if (side >= 0 && (position.side !== side || position.pole)) return jumpTo({ side, pole: null });
+    const tiles = Array.from(cubeRef.current?.querySelectorAll<HTMLElement>('[data-project]') ?? []);
+    shrinkTo(tiles.find(tile => tile.dataset.project === closing) ?? null);
+  }, [closing, items, loading, byFace, position, jumpTo, shrinkTo]);
 
   // The arrow keys turn the cube from anywhere on the page, except while someone types.
   useEffect(() => {

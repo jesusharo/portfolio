@@ -7,6 +7,7 @@ export interface LauncherProject {
   id: string;
   name: string;
   background_color: string;
+  accent_color?: string;
   logo_grid_image: string;
   home_label?: string;
   home_label_es?: string;

@@ -7,6 +7,7 @@ import MainMenu from './MainMenu';
 import VersionSwitch from './VersionSwitch';
 import EditorDrawer from './editor/EditorDrawer';
 import { NetworkStateProvider, useNetworkState } from '../context/NetworkStateContext';
+import { ProjectZoomProvider } from '../context/ProjectZoomContext';
 import { triggerHaptic } from '../lib/haptics';
 import { getSiteSettings } from '../lib/api';
 import { applyFavicon } from '../lib/favicon';
@@ -24,6 +25,7 @@ function RootInner() {
     editorMode, setEditorMode,
     editorAuthed,
     requestSave,
+    homeVersion,
   } = useNetworkState();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -130,10 +132,12 @@ function RootInner() {
         transition={{ duration: 0.4, ease: 'easeInOut' }}
       />
 
-      {/* Network visualization */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <NetworkVisualization />
-      </div>
+      {/* Network visualization: version B has a plain background */}
+      {homeVersion === 'a' && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <NetworkVisualization />
+        </div>
+      )}
 
       {/* Pages */}
       <AnimatePresence mode="wait">
@@ -199,7 +203,9 @@ function RootInner() {
 export default function Root() {
   return (
     <NetworkStateProvider>
-      <RootInner />
+      <ProjectZoomProvider>
+        <RootInner />
+      </ProjectZoomProvider>
     </NetworkStateProvider>
   );
 }

@@ -149,14 +149,13 @@ function FloatingNode({ node, fillOpacity, mouseX, mouseY, reduceMotion }: Float
 }
 
 export default function NetworkVisualization() {
-  const { networkState, homeVersion } = useNetworkState();
+  const { networkState } = useNetworkState();
   const scale = SCALE_BY_STATE[networkState];
   const { pathname } = useLocation();
   const { projects_grid_columns } = useSiteVisibility();
   const guide = useContentGuide(projects_grid_columns);
-  // The cube is centered, so the circle stays centered behind it.
   // On the home and the project pages the circle is centered on the line where the content starts.
-  const onGuide = (pathname === '/' && homeVersion === 'a') || /^\/(projects|cases|review)\/.+/.test(pathname);
+  const onGuide = pathname === '/' || /^\/(projects|cases|review)\/.+/.test(pathname);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion() ?? false;

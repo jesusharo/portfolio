@@ -7,6 +7,7 @@ import { readableTextColor } from '../../lib/color';
 import { CONTACT_EMAIL, contactFormMailto } from '../../lib/contact';
 import { localized } from '../../lib/localizedContent';
 import type { HomeIntro } from '../../lib/api';
+import { useProjectZoom } from '../../context/ProjectZoomContext';
 import { useLanguage } from '../../context/LanguageContext';
 
 /** A project shown on a face, with the page it opens. */
@@ -30,14 +31,15 @@ function FaceHeader({ face, title, tagline }: { face: FaceId; title: string; tag
   );
 }
 
-function ProjectSticker({ project, onOpen }: { project: CubeProject; onOpen: () => void }) {
+function ProjectSticker({ project, onOpen }: { project: CubeProject; onOpen: (tile: HTMLElement) => void }) {
   const { language, t } = useLanguage();
   const color = project.background_color || '#333333';
   const label = localized(project, 'home_label', language);
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={event => onOpen(event.currentTarget)}
+      data-project={project.path}
       aria-label={[`${t('open')} ${project.name}`, label].filter(Boolean).join('. ')}
       className={`${STICKER} group flex min-h-0 min-w-0 cursor-[inherit] flex-col items-center justify-center gap-[calc(var(--cell)*0.08)] p-[calc(var(--cell)*0.08)] ${FOCUS}`}
       style={{ backgroundColor: color, color: readableTextColor(color) }}
@@ -54,13 +56,17 @@ function ProjectSticker({ project, onOpen }: { project: CubeProject; onOpen: () 
 
 export function ProjectFace({ face, projects }: { face: ProjectFaceId; projects: CubeProject[] }) {
   const navigate = useNavigate();
+  const { growFrom } = useProjectZoom();
   const { language } = useLanguage();
   const text = faceText(PROJECT_FACES.find(item => item.id === face)!, language);
   return (
     <>
       <FaceHeader face={face} {...text} />
       {projects.map(project => (
-        <ProjectSticker key={project.id} project={project} onOpen={() => navigate(project.path)} />
+        <ProjectSticker key={project.id} project={project} onOpen={tile => {
+          growFrom(tile, project.accent_color || project.background_color || '#1c1c1c');
+          navigate(project.path);
+        }} />
       ))}
     </>
   );
