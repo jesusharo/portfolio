@@ -9,8 +9,10 @@ const DRAG_START = 7;
 /** Part of a quarter turn that is enough to complete it, and speed (px/ms) that completes a shorter one. */
 const TURN_AT = 0.33;
 const FLICK_SPEED = 0.35;
+/** A pointer that stays still this long (ms) while dragging lets the cube go to a face. */
+const HOLD = 900;
 
-interface Drag { pointer: number; x: number; y: number; from: number; axis: Axis | null; moved: boolean; last: number; time: number; speed: number }
+interface Drag { pointer: number; mouse: boolean; x: number; y: number; from: number; axis: Axis | null; moved: boolean; last: number; time: number; speed: number }
 
 /** Dragging right or down is positive: it brings the left or the upper face to the front. */
 const slotFor = (axis: Axis, angle: number): Turn =>
@@ -152,7 +154,9 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand, 
   }, [onSettle]);
 
   function onPointerDown(event: ReactPointerEvent<HTMLElement>) {
-    if (drag.current || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // A second finger does not take the cube, but a new press of the same pointer means that the last one ended.
+    if (drag.current && drag.current.pointer !== event.pointerId) return;
     suppressClick.current = false;
     // A field with text being edited keeps the pointer for selecting it.
     const field = (event.target as HTMLElement).closest<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
@@ -165,16 +169,18 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand, 
     queued.current = null;
     const { axis, angle } = state.current;
     drag.current = {
-      pointer: event.pointerId, x: event.clientX, y: event.clientY, from: angle,
+      pointer: event.pointerId, mouse: event.pointerType === 'mouse', x: event.clientX, y: event.clientY, from: angle,
       axis: moving ? axis : null, moved: moving,
       last: axis === 'x' ? event.clientX : event.clientY, time: event.timeStamp, speed: 0,
     };
     if (moving) event.currentTarget.setPointerCapture(event.pointerId);
+    watchHold();
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLElement>) {
     const current = drag.current;
     if (!current || current.pointer !== event.pointerId) return;
+    watchHold();
     const dx = event.clientX - current.x;
     const dy = event.clientY - current.y;
     if (!current.axis) {
@@ -200,19 +206,70 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand, 
     draw(current.axis, Math.max(-90, Math.min(90, current.from + (distance / size) * 90)));
   }
 
-  function onPointerEnd(event: ReactPointerEvent<HTMLElement>) {
+  // Leaving a frame while dragging can go completely unnoticed: no event arrives, not even when the button
+  // is released. The pointer only seems to stop, so a stop that lasts is an end too.
+  const held = useRef(0);
+  useEffect(() => () => window.clearTimeout(held.current), []);
+  function watchHold() {
+    window.clearTimeout(held.current);
+    held.current = window.setTimeout(() => {
+      if (drag.current?.moved) {
+        suppressClick.current = true;
+        releaseRef.current(performance.now(), false);
+      }
+    }, HOLD);
+  }
+
+  /** Ends the drag and lets the cube go to a face. `flick` is false when nobody let go on purpose. */
+  function release(time: number, flick: boolean) {
     const current = drag.current;
-    if (!current || current.pointer !== event.pointerId) return;
+    if (!current) return;
     drag.current = null;
+    window.clearTimeout(held.current);
     if (!current.moved) return advance.current();
-    suppressClick.current = true;
     const { angle } = state.current;
     const direction = Math.sign(angle);
     // A pause before letting go is not a flick.
-    const speed = event.type === 'pointercancel' || event.timeStamp - current.time > 80 ? 0 : current.speed * direction;
+    const speed = !flick || time - current.time > 80 ? 0 : current.speed * direction;
     const completes = direction !== 0 && speed > -FLICK_SPEED && (speed > FLICK_SPEED || Math.abs(angle) > 90 * TURN_AT);
     finish(completes ? (direction * 90) as 90 | -90 : 0);
   }
+  const releaseRef = useRef(release);
+  releaseRef.current = release;
+
+  function onPointerEnd(event: ReactPointerEvent<HTMLElement>) {
+    const current = drag.current;
+    if (!current || current.pointer !== event.pointerId) return;
+    // A finger is first captured by what it touched: that one losing it to the cube is not an end.
+    if (event.type === 'lostpointercapture' && event.target !== event.currentTarget) return;
+    if (current.moved) suppressClick.current = true;
+    release(event.timeStamp, event.type === 'pointerup');
+  }
+
+  // The end of a press can happen where the page never hears about it: outside of the window or of the
+  // frame that holds the page, or in a menu of the browser. Any sign of that lets the cube go, so that
+  // it never stays between two faces.
+  useEffect(() => {
+    const letGo = (event: Event) => releaseRef.current(event.timeStamp, false);
+    const onMouse = (event: MouseEvent) => {
+      if (drag.current?.mouse && !(event.buttons & 1)) letGo(event);
+    };
+    const root = document.documentElement;
+    window.addEventListener('mousemove', onMouse, true);
+    window.addEventListener('mouseover', onMouse, true);
+    root.addEventListener('mouseleave', letGo);
+    window.addEventListener('contextmenu', letGo, true);
+    window.addEventListener('blur', letGo);
+    document.addEventListener('visibilitychange', letGo);
+    return () => {
+      window.removeEventListener('mousemove', onMouse, true);
+      window.removeEventListener('mouseover', onMouse, true);
+      root.removeEventListener('mouseleave', letGo);
+      window.removeEventListener('contextmenu', letGo, true);
+      window.removeEventListener('blur', letGo);
+      document.removeEventListener('visibilitychange', letGo);
+    };
+  }, []);
 
   /** Letting go over a project after dragging must not open it. */
   function onClickCapture(event: { preventDefault(): void; stopPropagation(): void; detail: number }) {
@@ -227,6 +284,12 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand, 
     turn,
     goTo,
     jumpTo,
-    handlers: { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd, onClickCapture },
+    handlers: {
+      onPointerDown, onPointerMove,
+      onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd, onLostPointerCapture: onPointerEnd,
+      // Dragging a selected text or an image would take the pointer away from the cube.
+      onDragStart: (event: { preventDefault(): void }) => event.preventDefault(),
+      onClickCapture,
+    },
   };
 }
