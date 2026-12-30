@@ -161,6 +161,8 @@ export default function CubeView() {
                 '--corner': 'calc(var(--cell) * 0.09 + var(--gap))',
                 width: size, height: size,
                 perspective: size * 3.2, perspectiveOrigin: '50% 50%',
+                // A filter and not a box shadow, so that it follows the outline of the sections while they turn.
+                filter: `drop-shadow(0 ${size * 0.012}px ${size * 0.012}px rgb(0 0 0 / 0.35)) drop-shadow(0 ${size * 0.045}px ${size * 0.05}px rgb(0 0 0 / 0.5))`,
               } as CSSProperties}
             >
               <div ref={cubeRef} className="absolute inset-0 [transform-style:preserve-3d]" style={{ transform: `translateZ(${-size / 2}px)` }}>
