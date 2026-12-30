@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import PageTransition from '../PageTransition';
 import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
 import TurnArrow from './TurnArrow';
@@ -110,14 +110,25 @@ export default function CubeView() {
   const slots = slotsFor(position);
   const slotOf = Object.fromEntries(Object.entries(slots).map(([slot, face]) => [face, slot])) as Record<FaceId, Slot>;
 
-  function onKeyDown(event: KeyboardEvent) {
-    const slot = KEYS[event.key];
-    if (!slot || event.altKey || event.ctrlKey || event.metaKey || (event.target as HTMLElement).closest('input, textarea')) return;
-    event.preventDefault();
-    // The face that had the focus turns away, so the cube takes it.
-    cubeRef.current?.parentElement?.focus({ preventScroll: true });
-    turn(slot);
-  }
+  // The arrow keys turn the cube from anywhere on the page, except while someone types.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const slot = KEYS[event.key];
+      if (!slot || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const focused = event.target instanceof HTMLElement ? event.target : null;
+      if (focused?.isContentEditable || focused?.closest('select')) return;
+      const inCube = cubeRef.current?.contains(focused) ?? false;
+      const field = focused?.closest<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
+      // An empty contact field has no text to move through, so it does not hold the cube.
+      if (field && (!inCube || field.value)) return;
+      event.preventDefault();
+      // The face that had the focus turns away, so the cube takes it.
+      if (inCube) cubeRef.current?.parentElement?.focus({ preventScroll: true });
+      turn(slot);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [turn]);
 
   const titleOf = (face: FaceId) => face === 'about' || face === 'contact'
     ? t(face)
@@ -147,7 +158,6 @@ export default function CubeView() {
               aria-roledescription="cube"
               aria-label={t('cube')}
               tabIndex={0}
-              onKeyDown={onKeyDown}
               {...handlers}
               className="relative cursor-grab touch-none select-none rounded-[6px] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60 active:cursor-grabbing [-webkit-touch-callout:none]"
               style={{
