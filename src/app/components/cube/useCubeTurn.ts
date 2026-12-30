@@ -24,10 +24,12 @@ interface Options {
   onSettle: (position: CubePosition) => void;
   /** The cube stopped, whether or not another face came to the front. */
   onRest: (position: CubePosition) => void;
+  /** The last turn reached its end while moving. */
+  onLand: (axis: Axis) => void;
 }
 
 /** One quarter turn at a time, horizontal or vertical, that always ends with a face in front. */
-export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Options) {
+export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand }: Options) {
   const reduceMotion = useReducedMotion() ?? false;
   const [position, setPosition] = useState(initial);
   const state = useRef({ axis: 'x' as Axis, angle: 0, position });
@@ -56,10 +58,12 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Option
   const finish = useCallback((end: -90 | 0 | 90) => {
     const { axis, angle } = state.current;
     const next = end ? turnTo(state.current.position, slotFor(axis, end)) : state.current.position;
-    // A turn that leads into another one does not wait for the last bit of the spring.
-    const continues = target.current !== null && turnTowards(next, target.current) !== null;
     const done = () => {
+      running.current?.stop();
       running.current = null;
+      // Only the last face bounces, not the ones on the way to it.
+      const continues = queued.current !== null || (target.current !== null && turnTowards(next, target.current) !== null);
+      if (!reduceMotion && !continues) onLand(axis);
       if (!end) {
         draw(axis, 0);
         return advance.current();
@@ -69,12 +73,24 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Option
     };
     running.current?.stop();
     if (reduceMotion || angle === end) return done();
+    // The spring would go past the end: the turn stops there, and the bounce takes over from it.
+    let arrived = false;
+    const arrive = () => {
+      if (arrived) return;
+      arrived = true;
+      draw(axis, end);
+      done();
+    };
     running.current = animate(angle, end, {
-      type: 'spring', stiffness: 170, damping: 26, restDelta: continues ? 1.5 : 0.05, restSpeed: continues ? 60 : 1,
-      onUpdate: value => draw(axis, Math.max(-90, Math.min(90, value))),
-      onComplete: done,
+      type: 'spring', stiffness: 50, damping: 8.5, restDelta: 0.05, restSpeed: 1,
+      onUpdate: value => {
+        if (arrived) return;
+        if (angle < end ? value >= end : value <= end) arrive();
+        else draw(axis, value);
+      },
+      onComplete: arrive,
     });
-  }, [draw, onSettle, reduceMotion]);
+  }, [draw, onLand, onSettle, reduceMotion]);
 
   const start = useCallback((slot: Turn) => {
     const axis: Axis = slot === 'left' || slot === 'right' ? 'x' : 'y';

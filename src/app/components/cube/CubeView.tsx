@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useReducedMotion } from 'motion/react';
 import PageTransition from '../PageTransition';
 import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
 import TurnArrow from './TurnArrow';
 import { useCubeTurn } from './useCubeTurn';
+import { createWaves, LIQUID_MARGIN, useLiquid, type LiquidShape } from './useLiquid';
 import { useCubeSize } from './useCubeSize';
 import { getProjects } from '../../lib/api';
 import { localized } from '../../lib/localizedContent';
@@ -33,6 +35,7 @@ const KEYS: Record<string, Turn> = { ArrowLeft: 'left', ArrowRight: 'right', Arr
 /** The cube keeps its position while the visitor opens a project and comes back. */
 let lastPosition: CubePosition = { side: 0, pole: null };
 
+const LIQUID_FILTER = 'cube-liquid';
 
 export default function CubeView() {
   const { language, t } = useLanguage();
@@ -40,8 +43,15 @@ export default function CubeView() {
   const { home_intro: intro, case_studies_visible, loading } = useSiteVisibility();
   const { closing, shrinkTo } = useProjectZoom();
   const { size, phone } = useCubeSize();
+  const reduceMotion = useReducedMotion() ?? false;
   const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[]; loaded: boolean }>({ projects: [], cases: [], loaded: false });
   const cubeRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const wavesRef = useRef<SVGFEImageElement>(null);
+  const displacementRef = useRef<SVGFEDisplacementMapElement>(null);
+  const [waves] = useState(createWaves);
+  const turning = useRef({ axis: 'x' as 'x' | 'y', angle: 0 });
+  const liquid = useRef<LiquidShape>({ axis: 'x', stretch: 0, pop: 0, tiltX: 0, tiltY: 0 });
   const shadeRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
 
   useEffect(() => {
@@ -71,16 +81,38 @@ export default function CubeView() {
   let columns = 3;
   while (columns * (columns - 1) < most) columns += 1;
   const gap = Math.round(size * 0.016);
+  const margin = size * LIQUID_MARGIN;
   const cell = (size - gap * (columns + 1)) / columns;
+
+  /** Places the cube: the turn, plus the shape that its liquid has at that moment. */
+  const place = useCallback(() => {
+    if (!cubeRef.current) return;
+    const { axis, angle } = turning.current;
+    const shape = liquid.current;
+    const radians = (angle * Math.PI) / 180;
+    // Turning moves an edge towards the viewer: the cube steps back so that it never grows over the page.
+    const back = (size / 2) * (Math.abs(Math.sin(radians)) + Math.cos(radians));
+    // The waves reach past the edges, so the cube gives them room and stays clear of what surrounds it.
+    const base = (1 + shape.pop) * (1 - Math.abs(shape.stretch) * 0.06);
+    const along = base * (1 + shape.stretch * 0.05);
+    const across = base * (1 - shape.stretch * 0.05);
+    const scale = shape.axis === 'x' ? `${along}, ${across}` : `${across}, ${along}`;
+    const x = shape.tiltX + (axis === 'x' ? angle : 0);
+    const y = shape.tiltY + (axis === 'y' ? angle : 0);
+    cubeRef.current.style.transform = `scale(${scale}) translateZ(${-back}px) rotateX(${-y}deg) rotateY(${x}deg)`;
+  }, [size]);
+
+  const onShape = useCallback((shape: LiquidShape) => { liquid.current = shape; place(); }, [place]);
+  const { follow, land } = useLiquid({
+    size, surface: surfaceRef, waves: wavesRef, displacement: displacementRef, filter: `url(#${LIQUID_FILTER})`, onShape,
+  });
 
   const onFrame = useCallback((axis: 'x' | 'y', angle: number, position: CubePosition) => {
     const radians = (angle * Math.PI) / 180;
     const [sin, cos] = [Math.sin(radians), Math.cos(radians)];
-    if (cubeRef.current) {
-      // Turning moves an edge towards the viewer: the cube steps back so that it never grows over the page.
-      const back = (size / 2) * (Math.abs(sin) + cos);
-      cubeRef.current.style.transform = `translateZ(${-back}px) ${axis === 'x' ? `rotateY(${angle}deg)` : `rotateX(${-angle}deg)`}`;
-    }
+    turning.current = { axis, angle };
+    if (!reduceMotion) follow(axis, angle);
+    place();
     const slots = slotsFor(position);
     for (const slot of Object.keys(slots) as Slot[]) {
       const face = slots[slot];
@@ -89,11 +121,11 @@ export default function CubeView() {
       const shade = shadeRefs.current[face];
       if (shade) shade.style.opacity = String((1 - facing) * 0.42);
     }
-  }, [size]);
+  }, [follow, place, reduceMotion]);
 
   const onSettle = useCallback((position: CubePosition) => { lastPosition = position; }, []);
   const onRest = useCallback((position: CubePosition) => setCubeFront(slotsFor(position).front), [setCubeFront]);
-  const { position, turn, goTo, jumpTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle, onRest });
+  const { position, turn, goTo, jumpTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle, onRest, onLand: land });
 
   // The menu asks for a face; the menu marks it right away, while the cube turns.
   useEffect(() => {
@@ -148,7 +180,7 @@ export default function CubeView() {
     <PageTransition>
       <main className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[156px] pt-4 md:pb-6 md:pt-6">
         <div style={{ width: size }}>
-          <header className="min-h-[48px] whitespace-nowrap">
+          <header className="relative z-10 will-change-transform min-h-[48px] whitespace-nowrap">
             {!loading && intro.visible && (
               <>
                 <h1 className="text-[1rem] font-normal leading-snug text-white">{intro.name}</h1>
@@ -156,10 +188,23 @@ export default function CubeView() {
               </>
             )}
           </header>
-          {!phone && <div className="flex justify-center pt-2">{arrow('up')}</div>}
+          {!phone && <div className="relative z-10 flex justify-center pt-2 will-change-transform">{arrow('up')}</div>}
           <div className="relative" style={{ marginTop: phone ? 14 : ARROW_GAP }}>
             {/* Seen straight on: at rest only the front face shows, and the others appear while it turns. */}
+            <svg aria-hidden="true" width="0" height="0" className="pointer-events-none absolute">
+              <filter
+                id={LIQUID_FILTER} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB"
+                x={-margin} y={-margin} width={size + margin * 2} height={size + margin * 2}
+              >
+                {/* Twice the area, so that the waves can flow one whole period in either direction. */}
+                <feImage ref={wavesRef} href={waves} x={-margin} y={-margin} width={(size + margin * 2) * 2} height={(size + margin * 2) * 2} preserveAspectRatio="none" result="waves" />
+                <feDisplacementMap ref={displacementRef} in="SourceGraphic" in2="waves" scale={0} xChannelSelector="R" yChannelSelector="G" />
+                {/* Softens the jagged edges that the displacement leaves. */}
+                <feGaussianBlur stdDeviation={0.4} />
+              </filter>
+            </svg>
             <div
+              ref={surfaceRef}
               role="group"
               aria-roledescription="cube"
               aria-label={t('cube')}
@@ -204,11 +249,12 @@ export default function CubeView() {
                 })}
               </div>
             </div>
-            {!phone && arrow('left', 'absolute top-1/2 -translate-y-1/2', { right: size + ARROW_GAP })}
-            {!phone && arrow('right', 'absolute top-1/2 -translate-y-1/2', { left: size + ARROW_GAP })}
+            {/* In their own layer, or the cube covers them while it moves. */}
+            {!phone && arrow('left', 'absolute top-1/2 z-10 -translate-y-1/2 will-change-transform', { right: size + ARROW_GAP })}
+            {!phone && arrow('right', 'absolute top-1/2 z-10 -translate-y-1/2 will-change-transform', { left: size + ARROW_GAP })}
           </div>
           {/* Phones have no room beside the cube: the four arrows go in a row below. */}
-          <div className="flex justify-center gap-3" style={{ marginTop: ARROW_GAP }}>
+          <div className="relative z-10 flex justify-center gap-3 will-change-transform" style={{ marginTop: ARROW_GAP }}>
             {phone ? (['left', 'up', 'down', 'right'] as const).map(slot => arrow(slot)) : arrow('down')}
           </div>
           <p className="sr-only" aria-live="polite">{titleOf(slots.front)}</p>
