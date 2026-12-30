@@ -32,7 +32,7 @@ export default function FaceTabs({ label, faces, current, onSelect }: Props) {
             type="button"
             aria-current={face.id === current || undefined}
             onClick={() => onSelect(face.id)}
-            className={`h-9 shrink-0 cursor-pointer whitespace-nowrap text-[0.875rem] outline-none transition-colors duration-200 underline-offset-4 focus-visible:underline motion-reduce:transition-none md:h-6 ${face.id === current ? 'text-white' : 'text-[#8f8f8f] hover:text-[#c9c9c9]'}`}
+            className={`h-9 shrink-0 cursor-pointer whitespace-nowrap text-[0.8125rem] uppercase tracking-[0.04em] outline-none transition-colors duration-200 underline-offset-4 focus-visible:underline motion-reduce:transition-none md:h-6 ${face.id === current ? 'text-white' : 'text-[#8f8f8f] hover:text-[#c9c9c9]'}`}
           >
             {face.title}
           </button>
