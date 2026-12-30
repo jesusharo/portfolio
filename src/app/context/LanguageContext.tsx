@@ -20,6 +20,8 @@ const dictionary: Record<string, { en: string; es: string }> = {
   versionList: { en: 'Version A: list', es: 'Versión A: lista' },
   versionCube: { en: 'Version B: cube', es: 'Versión B: cubo' },
   cube: { en: 'Project cube. Use the arrow keys to turn it.', es: 'Cubo de proyectos. Usa las flechas del teclado para girarlo.' },
+  cubeFaces: { en: 'Faces of the cube', es: 'Caras del cubo' },
+  aboutFace: { en: 'About me', es: 'Sobre mí' },
   turnTo: { en: 'Turn to', es: 'Girar a' },
   resume: { en: 'Resume', es: 'CV' },
   contactIntro: { en: 'Have a project in mind?', es: '¿Tienes un proyecto en mente?' },

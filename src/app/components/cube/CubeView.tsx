@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useReducedMotion } from 'motion/react';
 import PageTransition from '../PageTransition';
 import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
+import FaceTabs from './FaceTabs';
 import TurnArrow from './TurnArrow';
 import { useCubeTurn } from './useCubeTurn';
 import { SLOTS, useSections } from './useSections';
@@ -27,7 +28,7 @@ let lastPosition: CubePosition = { side: 0, pole: null };
 
 export default function CubeView() {
   const { language, t } = useLanguage();
-  const { dataVersion, setCubeFront, cubeRequest, requestCubeFace } = useNetworkState();
+  const { dataVersion, cubeFront, setCubeFront, cubeRequest, requestCubeFace } = useNetworkState();
   const { home_intro: intro, case_studies_visible, loading } = useSiteVisibility();
   const { closing, shrinkTo } = useProjectZoom();
   const { size, phone } = useCubeSize();
@@ -138,8 +139,14 @@ export default function CubeView() {
               </>
             )}
           </header>
+          <FaceTabs
+            label={t('cubeFaces')}
+            faces={FACES.map(face => ({ id: face, title: face === 'about' ? t('aboutFace') : titleOf(face) }))}
+            current={cubeFront}
+            onSelect={requestCubeFace}
+          />
           {!phone && <div className="relative z-10 flex justify-center pt-2 will-change-transform">{arrow('up')}</div>}
-          <div className="relative" style={{ marginTop: phone ? 14 : ARROW_GAP }}>
+          <div className="relative" style={{ marginTop: phone ? 8 : ARROW_GAP }}>
             {/* Seen straight on: at rest only the front face shows, and the others appear while it turns. */}
             <div
               role="group"
