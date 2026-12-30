@@ -12,6 +12,9 @@ import { useNetworkState } from '../context/NetworkStateContext';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
 import { PROJECT_GAP, PROJECT_TILE, useContentGuide } from '../hooks/useContentGuide';
 
+// Room for the main menu plus the carousel arrows on the left of the content.
+const SIDE_ARROWS_MIN_MARGIN = 140;
+
 export default function HomeView() {
   const navigate = useNavigate();
   const { dataVersion } = useNetworkState();
@@ -73,7 +76,14 @@ export default function HomeView() {
             </motion.header>
           )}
 
-          {showCases && <CaseCarousel cases={cases} onOpen={id => navigate(`/cases/${id}`)} />}
+          {showCases && (
+            <CaseCarousel
+              cases={cases}
+              onOpen={id => navigate(`/cases/${id}`)}
+              visible={guide.isPhone ? 1 : 2}
+              sideArrows={guide.left >= SIDE_ARROWS_MIN_MARGIN}
+            />
+          )}
 
           {projects.length > 0 && (
             <section className="flex w-full flex-col gap-4" aria-label={t('selectedProjects')}>

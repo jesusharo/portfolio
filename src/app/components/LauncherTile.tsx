@@ -16,6 +16,7 @@ interface Props {
   project: LauncherProject;
   index: number;
   onOpen: () => void;
+  tabIndex?: number;
   /** Case studies use a larger card with a context line under the name. */
   variant?: 'case' | 'project';
   label?: string;
@@ -23,7 +24,7 @@ interface Props {
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-export default function LauncherTile({ project, index, onOpen, variant = 'project', label }: Props) {
+export default function LauncherTile({ project, index, onOpen, variant = 'project', label, tabIndex }: Props) {
   const desktopHover = useDesktopHover();
   const { t } = useLanguage();
   const isCase = variant === 'case';
@@ -40,6 +41,7 @@ export default function LauncherTile({ project, index, onOpen, variant = 'projec
     <motion.button
       type="button"
       onClick={onOpen}
+      tabIndex={tabIndex}
       aria-label={[`${t('open')} ${project.name}`, label].filter(Boolean).join('. ')}
       className={`relative flex w-full cursor-pointer overflow-hidden border border-white/10 text-left shadow-[0_0_0_rgba(0,0,0,0)] outline-none transition-shadow duration-500 hover:shadow-[0_10px_34px_rgba(0,0,0,0.35)] focus-visible:ring-2 focus-visible:ring-white/70 ${
         isCase
