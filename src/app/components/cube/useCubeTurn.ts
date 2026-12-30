@@ -36,6 +36,8 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Option
   const suppressClick = useRef(false);
   /** Face to reach, in one or two turns. Grabbing the cube cancels it. */
   const target = useRef<FaceId | null>(null);
+  /** Turn asked for while another one was running. */
+  const queued = useRef<Turn | null>(null);
 
   const draw = useCallback((axis: Axis, angle: number) => {
     state.current.axis = axis;
@@ -86,6 +88,9 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Option
     const slot = target.current && turnTowards(state.current.position, target.current);
     if (slot) return start(slot);
     target.current = null;
+    const next = queued.current;
+    queued.current = null;
+    if (next) return start(next);
     onRest(state.current.position);
   };
 
@@ -93,11 +98,15 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Option
   useEffect(() => { advance.current(); }, [position]);
 
   const turn = useCallback((slot: Turn) => {
-    if (!running.current && !drag.current) start(slot);
+    if (drag.current) return;
+    target.current = null;
+    if (running.current) queued.current = slot;
+    else start(slot);
   }, [start]);
 
   const goTo = useCallback((face: FaceId) => {
     target.current = face;
+    queued.current = null;
     if (!running.current && !drag.current) advance.current();
   }, []);
 
@@ -112,6 +121,7 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest }: Option
     running.current?.stop();
     running.current = null;
     target.current = null;
+    queued.current = null;
     const { axis, angle } = state.current;
     drag.current = {
       pointer: event.pointerId, x: event.clientX, y: event.clientY, from: angle,

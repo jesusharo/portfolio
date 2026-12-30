@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import PageTransition from '../PageTransition';
 import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
+import TurnArrow from './TurnArrow';
 import { useCubeTurn } from './useCubeTurn';
 import { useCubeSize } from './useCubeSize';
 import { getProjects } from '../../lib/api';
@@ -23,7 +24,7 @@ const SLOTS: Record<Slot, { rotate: string; normal: [number, number, number] }> 
   down: { rotate: 'rotateX(-90deg)', normal: [0, 1, 0] },
 };
 
-const KEYS: Record<string, Turn> = { ArrowLeft: 'right', ArrowRight: 'left', ArrowUp: 'down', ArrowDown: 'up' };
+const KEYS: Record<string, Turn> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
 /** The cube keeps its position while the visitor opens a project and comes back. */
 let lastPosition: CubePosition = { side: 0, pole: null };
@@ -34,9 +35,8 @@ export default function CubeView() {
   const { language, t } = useLanguage();
   const { dataVersion, setCubeFront, cubeRequest, requestCubeFace } = useNetworkState();
   const { home_intro: intro, case_studies_visible, loading } = useSiteVisibility();
-  const { size, depth } = useCubeSize();
+  const { size, depth, phone } = useCubeSize();
   const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[] }>({ projects: [], cases: [] });
-  const [turned, setTurned] = useState(false);
   const cubeRef = useRef<HTMLDivElement>(null);
   const contentRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
   const shadeRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
@@ -94,7 +94,7 @@ export default function CubeView() {
     }
   }, [size]);
 
-  const onSettle = useCallback((position: CubePosition) => { lastPosition = position; setTurned(true); }, []);
+  const onSettle = useCallback((position: CubePosition) => { lastPosition = position; }, []);
   const onRest = useCallback((position: CubePosition) => setCubeFront(slotsFor(position).front), [setCubeFront]);
   const { position, turn, goTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle, onRest });
 
@@ -129,16 +129,19 @@ export default function CubeView() {
     turn(slot);
   }
 
-  const frontTitle = slots.front === 'about' || slots.front === 'contact'
-    ? t(slots.front)
-    : faceText(PROJECT_FACES.find(face => face.id === slots.front)!, language).title;
+  const titleOf = (face: FaceId) => face === 'about' || face === 'contact'
+    ? t(face)
+    : faceText(PROJECT_FACES.find(item => item.id === face)!, language).title;
+  const arrow = (slot: Turn, className?: string, style?: CSSProperties) => (
+    <TurnArrow key={slot} slot={slot} label={`${t('turnTo')} ${titleOf(slots[slot])}`} onTurn={turn} className={className} style={style} />
+  );
   const role = localized(intro, 'role', language);
 
   return (
     <PageTransition>
-      <main className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[168px] pt-4 md:pb-6 md:pt-6">
+      <main className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[156px] pt-4 md:pb-6 md:pt-6">
         <div style={{ width: size, marginRight: depth }}>
-          <header className="min-h-[48px]">
+          <header className="min-h-[48px] whitespace-nowrap">
             {!loading && intro.visible && (
               <>
                 <h1 className="text-[1rem] font-normal leading-snug text-white">{intro.name}</h1>
@@ -146,53 +149,61 @@ export default function CubeView() {
               </>
             )}
           </header>
-          {/* The viewpoint is above and to the right, so the front face stays flat and two more show their edge. */}
-          <div
-            role="group"
-            aria-roledescription="cube"
-            aria-label={t('cube')}
-            tabIndex={0}
-            onKeyDown={onKeyDown}
-            {...handlers}
-            className="relative cursor-grab touch-none select-none rounded-[6px] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60 active:cursor-grabbing [-webkit-touch-callout:none]"
-            style={{
-              '--size': `${size}px`, '--cell': `${cell}px`, '--gap': `${gap}px`,
-              width: size, height: size, marginTop: depth + 14,
-              perspective: size * 3.2, perspectiveOrigin: '150% -50%',
-            } as CSSProperties}
-          >
-            <div ref={cubeRef} className="absolute inset-0 will-change-transform [transform-style:preserve-3d]">
-              {FACES.map(face => {
-                const slot = slotOf[face];
-                const grid: CSSProperties = {
-                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                  gridTemplateRows: `repeat(${columns}, minmax(0, 1fr))`,
-                };
-                return (
-                  <section
-                    key={face}
-                    aria-hidden={slot !== 'front' || undefined}
-                    // React 18 has no `inert` prop: an empty string sets the attribute.
-                    {...(slot !== 'front' ? { inert: '' } as object : {})}
-                    className="absolute inset-0 bg-[#0b0b0b] [backface-visibility:hidden]"
-                    style={{ transform: `${SLOTS[slot].rotate} translateZ(${size / 2}px)` }}
-                  >
-                    <div aria-hidden="true" className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
-                      {Array.from({ length: columns * columns }, (_, index) => <span key={index} className="rounded-[calc(var(--cell)*0.09)] bg-[#2b2b2b]" />)}
-                    </div>
-                    <div ref={node => { contentRefs.current[face] = node; }} className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
-                      {face === 'about' ? <AboutFace intro={intro} />
-                        : face === 'contact' ? <ContactFace />
-                        : <ProjectFace face={face} projects={byFace[face]} />}
-                    </div>
-                    <div ref={node => { shadeRefs.current[face] = node; }} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black opacity-0" />
-                  </section>
-                );
-              })}
+          {!phone && <div className="flex justify-center pt-2">{arrow('up')}</div>}
+          <div className="relative" style={{ marginTop: depth + (phone ? 14 : 10) }}>
+            {/* The viewpoint is above and to the right, so the front face stays flat and two more show their edge. */}
+            <div
+              role="group"
+              aria-roledescription="cube"
+              aria-label={t('cube')}
+              tabIndex={0}
+              onKeyDown={onKeyDown}
+              {...handlers}
+              className="relative cursor-grab touch-none select-none rounded-[6px] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60 active:cursor-grabbing [-webkit-touch-callout:none]"
+              style={{
+                '--size': `${size}px`, '--cell': `${cell}px`, '--gap': `${gap}px`,
+                width: size, height: size,
+                perspective: size * 3.2, perspectiveOrigin: '150% -50%',
+              } as CSSProperties}
+            >
+              <div ref={cubeRef} className="absolute inset-0 will-change-transform [transform-style:preserve-3d]">
+                {FACES.map(face => {
+                  const slot = slotOf[face];
+                  const grid: CSSProperties = {
+                    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${columns}, minmax(0, 1fr))`,
+                  };
+                  return (
+                    <section
+                      key={face}
+                      aria-hidden={slot !== 'front' || undefined}
+                      // React 18 has no `inert` prop: an empty string sets the attribute.
+                      {...(slot !== 'front' ? { inert: '' } as object : {})}
+                      className="absolute inset-0 bg-[#0b0b0b] [backface-visibility:hidden]"
+                      style={{ transform: `${SLOTS[slot].rotate} translateZ(${size / 2}px)` }}
+                    >
+                      <div aria-hidden="true" className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
+                        {Array.from({ length: columns * columns }, (_, index) => <span key={index} className="rounded-[calc(var(--cell)*0.09)] bg-[#2b2b2b]" />)}
+                      </div>
+                      <div ref={node => { contentRefs.current[face] = node; }} className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
+                        {face === 'about' ? <AboutFace intro={intro} />
+                          : face === 'contact' ? <ContactFace />
+                          : <ProjectFace face={face} projects={byFace[face]} />}
+                      </div>
+                      <div ref={node => { shadeRefs.current[face] = node; }} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black opacity-0" />
+                    </section>
+                  );
+                })}
+              </div>
             </div>
+            {!phone && arrow('left', 'absolute top-1/2 -translate-y-1/2', { left: -60 })}
+            {!phone && arrow('right', 'absolute top-1/2 -translate-y-1/2', { right: -depth - 60 })}
           </div>
-          <p aria-hidden={turned} className={`mt-4 text-center text-[0.9rem] text-white/55 transition-opacity duration-500 ${turned ? 'opacity-0' : ''}`}>{t('dragToTurn')}</p>
-          <p className="sr-only" aria-live="polite">{frontTitle}</p>
+          {/* Phones have no room beside the cube: the four arrows go in a row below. */}
+          <div className="flex justify-center gap-3 pt-4" style={phone ? { marginRight: -depth } : undefined}>
+            {phone ? (['left', 'up', 'down', 'right'] as const).map(slot => arrow(slot)) : arrow('down')}
+          </div>
+          <p className="sr-only" aria-live="polite">{titleOf(slots.front)}</p>
         </div>
       </main>
     </PageTransition>
