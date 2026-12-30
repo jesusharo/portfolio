@@ -16,6 +16,8 @@ interface Drag { pointer: number; x: number; y: number; from: number; axis: Axis
 const slotFor = (axis: Axis, angle: number): Turn =>
   axis === 'x' ? (angle > 0 ? 'left' : 'right') : (angle > 0 ? 'up' : 'down');
 
+const axisOf = (slot: Turn): Axis => (slot === 'left' || slot === 'right' ? 'x' : 'y');
+
 interface Options {
   initial: CubePosition;
   size: number;
@@ -25,11 +27,13 @@ interface Options {
   /** The cube stopped, whether or not another face came to the front. */
   onRest: (position: CubePosition) => void;
   /** The last turn reached its end while moving. */
-  onLand: (axis: Axis) => void;
+  onLand: () => void;
+  /** Whether the cube can start turning around the other axis. */
+  aligned: () => boolean;
 }
 
 /** One quarter turn at a time, horizontal or vertical, that always ends with a face in front. */
-export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand }: Options) {
+export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand, aligned }: Options) {
   const reduceMotion = useReducedMotion() ?? false;
   const [position, setPosition] = useState(initial);
   const state = useRef({ axis: 'x' as Axis, angle: 0, position });
@@ -53,7 +57,11 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand }
     draw(state.current.axis, 0);
   }, [position, draw]);
 
-  useEffect(() => () => running.current?.stop(), []);
+  const waiting = useRef(0);
+  useEffect(() => () => {
+    running.current?.stop();
+    cancelAnimationFrame(waiting.current);
+  }, []);
 
   const finish = useCallback((end: -90 | 0 | 90) => {
     const { axis, angle } = state.current;
@@ -63,7 +71,7 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand }
       running.current = null;
       // Only the last face bounces, not the ones on the way to it.
       const continues = queued.current !== null || (target.current !== null && turnTowards(next, target.current) !== null);
-      if (!reduceMotion && !continues) onLand(axis);
+      if (!reduceMotion && !continues) onLand();
       if (!end) {
         draw(axis, 0);
         return advance.current();
@@ -93,20 +101,27 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand }
   }, [draw, onLand, onSettle, reduceMotion]);
 
   const start = useCallback((slot: Turn) => {
-    const axis: Axis = slot === 'left' || slot === 'right' ? 'x' : 'y';
-    draw(axis, 0);
+    draw(axisOf(slot), 0);
     finish(slot === 'left' || slot === 'up' ? 90 : -90);
   }, [draw, finish]);
 
   // Runs each time the cube stops: turns again if the requested face is not in front yet.
   const advance = useRef(() => {});
   advance.current = () => {
+    cancelAnimationFrame(waiting.current);
+    if (drag.current) return;
     const slot = target.current && turnTowards(state.current.position, target.current);
-    if (slot) return start(slot);
-    target.current = null;
-    const next = queued.current;
-    queued.current = null;
-    if (next) return start(next);
+    if (!slot) target.current = null;
+    const next = slot || queued.current;
+    if (next) {
+      // Rows and columns can't turn at once: the last ones reach their place first.
+      if (axisOf(next) !== state.current.axis && !aligned()) {
+        waiting.current = requestAnimationFrame(() => advance.current());
+        return;
+      }
+      if (!slot) queued.current = null;
+      return start(next);
+    }
     onRest(state.current.position);
   };
 
@@ -116,9 +131,9 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand }
   const turn = useCallback((slot: Turn) => {
     if (drag.current) return;
     target.current = null;
-    if (running.current) queued.current = slot;
-    else start(slot);
-  }, [start]);
+    queued.current = slot;
+    if (!running.current) advance.current();
+  }, []);
 
   const goTo = useCallback((face: FaceId) => {
     target.current = face;
@@ -189,7 +204,7 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand }
     const current = drag.current;
     if (!current || current.pointer !== event.pointerId) return;
     drag.current = null;
-    if (!current.moved) return;
+    if (!current.moved) return advance.current();
     suppressClick.current = true;
     const { angle } = state.current;
     const direction = Math.sign(angle);

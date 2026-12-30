@@ -4,7 +4,7 @@ import PageTransition from '../PageTransition';
 import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
 import TurnArrow from './TurnArrow';
 import { useCubeTurn } from './useCubeTurn';
-import { createWaves, LIQUID_MARGIN, useLiquid, type LiquidShape } from './useLiquid';
+import { SLOTS, useSections } from './useSections';
 import { useCubeSize } from './useCubeSize';
 import { getProjects } from '../../lib/api';
 import { localized } from '../../lib/localizedContent';
@@ -17,16 +17,6 @@ import { useSiteVisibility } from '../../hooks/useSiteVisibility';
 
 const FACES: FaceId[] = [...PROJECT_FACES.map(face => face.id), 'about', 'contact'];
 
-/** Where each slot points: its rotation, and its normal as [x, y, z] with y down and z to the viewer. */
-const SLOTS: Record<Slot, { rotate: string; normal: [number, number, number] }> = {
-  front: { rotate: 'rotateY(0deg)', normal: [0, 0, 1] },
-  right: { rotate: 'rotateY(90deg)', normal: [1, 0, 0] },
-  back: { rotate: 'rotateY(180deg)', normal: [0, 0, -1] },
-  left: { rotate: 'rotateY(-90deg)', normal: [-1, 0, 0] },
-  up: { rotate: 'rotateX(90deg)', normal: [0, -1, 0] },
-  down: { rotate: 'rotateX(-90deg)', normal: [0, 1, 0] },
-};
-
 /** Space between the front face and each of the four arrows. */
 const ARROW_GAP = 16;
 
@@ -34,8 +24,6 @@ const KEYS: Record<string, Turn> = { ArrowLeft: 'left', ArrowRight: 'right', Arr
 
 /** The cube keeps its position while the visitor opens a project and comes back. */
 let lastPosition: CubePosition = { side: 0, pole: null };
-
-const LIQUID_FILTER = 'cube-liquid';
 
 export default function CubeView() {
   const { language, t } = useLanguage();
@@ -46,14 +34,7 @@ export default function CubeView() {
   const reduceMotion = useReducedMotion() ?? false;
   const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[]; loaded: boolean }>({ projects: [], cases: [], loaded: false });
   const cubeRef = useRef<HTMLDivElement>(null);
-  const surfaceRef = useRef<HTMLDivElement>(null);
-  const wavesRef = useRef<SVGFEImageElement>(null);
-  const displacementRef = useRef<SVGFEDisplacementMapElement>(null);
-  const [waves] = useState(createWaves);
-  const turning = useRef({ axis: 'x' as 'x' | 'y', angle: 0 });
-  const liquid = useRef<LiquidShape>({ axis: 'x', stretch: 0, pop: 0, tiltX: 0, tiltY: 0 });
-  const shadeRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
-
+  const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let cancelled = false;
     const load = (type: string) => getProjects(type).then(data => (Array.isArray(data) ? data : [])).catch(() => []);
@@ -81,59 +62,28 @@ export default function CubeView() {
   let columns = 3;
   while (columns * (columns - 1) < most) columns += 1;
   const gap = Math.round(size * 0.016);
-  const margin = size * LIQUID_MARGIN;
   const cell = (size - gap * (columns + 1)) / columns;
 
-  /** Places the cube: the turn, plus the shape that its liquid has at that moment. */
-  const place = useCallback(() => {
-    if (!cubeRef.current) return;
-    const { axis, angle } = turning.current;
-    const shape = liquid.current;
-    const radians = (angle * Math.PI) / 180;
-    // Turning moves an edge towards the viewer: the cube steps back so that it never grows over the page.
-    const back = (size / 2) * (Math.abs(Math.sin(radians)) + Math.cos(radians));
-    // The waves reach past the edges, so the cube gives them room and stays clear of what surrounds it.
-    const base = (1 + shape.pop) * (1 - Math.abs(shape.stretch) * 0.06);
-    const along = base * (1 + shape.stretch * 0.05);
-    const across = base * (1 - shape.stretch * 0.05);
-    const scale = shape.axis === 'x' ? `${along}, ${across}` : `${across}, ${along}`;
-    const x = shape.tiltX + (axis === 'x' ? angle : 0);
-    const y = shape.tiltY + (axis === 'y' ? angle : 0);
-    cubeRef.current.style.transform = `scale(${scale}) translateZ(${-back}px) rotateX(${-y}deg) rotateY(${x}deg)`;
-  }, [size]);
-
-  const onShape = useCallback((shape: LiquidShape) => { liquid.current = shape; place(); }, [place]);
-  const { follow, land } = useLiquid({
-    size, surface: surfaceRef, waves: wavesRef, displacement: displacementRef, filter: `url(#${LIQUID_FILTER})`, onShape,
+  const { follow, land, setLead, aligned } = useSections({
+    faces: FACES, cube: cubeRef, stage: stageRef, size, cell, gap, count: columns, rigid: reduceMotion,
   });
-
-  const onFrame = useCallback((axis: 'x' | 'y', angle: number, position: CubePosition) => {
-    const radians = (angle * Math.PI) / 180;
-    const [sin, cos] = [Math.sin(radians), Math.cos(radians)];
-    turning.current = { axis, angle };
-    if (!reduceMotion) follow(axis, angle);
-    place();
-    const slots = slotsFor(position);
-    for (const slot of Object.keys(slots) as Slot[]) {
-      const face = slots[slot];
-      const [x, y, z] = SLOTS[slot].normal;
-      const facing = Math.max(0, axis === 'x' ? z * cos - x * sin : z * cos - y * sin);
-      const shade = shadeRefs.current[face];
-      if (shade) shade.style.opacity = String((1 - facing) * 0.42);
-    }
-  }, [follow, place, reduceMotion]);
-
   const onSettle = useCallback((position: CubePosition) => { lastPosition = position; }, []);
   const onRest = useCallback((position: CubePosition) => setCubeFront(slotsFor(position).front), [setCubeFront]);
-  const { position, turn, goTo, jumpTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame, onSettle, onRest, onLand: land });
+  const { position, turn: turnCube, goTo, jumpTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame: follow, onSettle, onRest, onLand: land, aligned });
+
+  const turn = useCallback((slot: Turn) => {
+    setLead({ x: 0, y: 0 });
+    turnCube(slot);
+  }, [setLead, turnCube]);
 
   // The menu asks for a face; the menu marks it right away, while the cube turns.
   useEffect(() => {
     if (!cubeRequest) return;
     requestCubeFace(null);
     setCubeFront(cubeRequest);
+    setLead({ x: 0, y: 0 });
     goTo(cubeRequest);
-  }, [cubeRequest, goTo, requestCubeFace, setCubeFront]);
+  }, [cubeRequest, goTo, requestCubeFace, setCubeFront, setLead]);
 
   const slots = slotsFor(position);
   const slotOf = Object.fromEntries(Object.entries(slots).map(([slot, face]) => [face, slot])) as Record<FaceId, Slot>;
@@ -191,25 +141,19 @@ export default function CubeView() {
           {!phone && <div className="relative z-10 flex justify-center pt-2 will-change-transform">{arrow('up')}</div>}
           <div className="relative" style={{ marginTop: phone ? 14 : ARROW_GAP }}>
             {/* Seen straight on: at rest only the front face shows, and the others appear while it turns. */}
-            <svg aria-hidden="true" width="0" height="0" className="pointer-events-none absolute">
-              <filter
-                id={LIQUID_FILTER} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB"
-                x={-margin} y={-margin} width={size + margin * 2} height={size + margin * 2}
-              >
-                {/* Twice the area, so that the waves can flow one whole period in either direction. */}
-                <feImage ref={wavesRef} href={waves} x={-margin} y={-margin} width={(size + margin * 2) * 2} height={(size + margin * 2) * 2} preserveAspectRatio="none" result="waves" />
-                <feDisplacementMap ref={displacementRef} in="SourceGraphic" in2="waves" scale={0} xChannelSelector="R" yChannelSelector="G" />
-                {/* Softens the jagged edges that the displacement leaves. */}
-                <feGaussianBlur stdDeviation={0.4} />
-              </filter>
-            </svg>
             <div
-              ref={surfaceRef}
               role="group"
               aria-roledescription="cube"
               aria-label={t('cube')}
               tabIndex={0}
               {...handlers}
+              onPointerDown={event => {
+                // The section under the pointer leads the drag: its row or its column, depending on the direction.
+                const box = event.currentTarget.getBoundingClientRect();
+                const at = (offset: number) => Math.floor((offset / size) * columns);
+                setLead({ x: at(event.clientY - box.top), y: at(event.clientX - box.left) });
+                handlers.onPointerDown(event);
+              }}
               className="relative cursor-grab touch-none select-none rounded-[var(--corner)] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60 active:cursor-grabbing [-webkit-touch-callout:none]"
               style={{
                 '--size': `${size}px`, '--cell': `${cell}px`, '--gap': `${gap}px`,
@@ -219,7 +163,7 @@ export default function CubeView() {
                 perspective: size * 3.2, perspectiveOrigin: '50% 50%',
               } as CSSProperties}
             >
-              <div ref={cubeRef} className="absolute inset-0 will-change-transform [transform-style:preserve-3d]">
+              <div ref={cubeRef} className="absolute inset-0 [transform-style:preserve-3d]" style={{ transform: `translateZ(${-size / 2}px)` }}>
                 {FACES.map(face => {
                   const slot = slotOf[face];
                   const grid: CSSProperties = {
@@ -243,11 +187,13 @@ export default function CubeView() {
                           : face === 'contact' ? <ContactFace />
                           : <ProjectFace face={face} projects={byFace[face]} />}
                       </div>
-                      <div ref={node => { shadeRefs.current[face] = node; }} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black opacity-0" />
+                      {/* Darkens the copies that turn, by how far they look away. */}
+                      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black opacity-0" />
                     </section>
                   );
                 })}
               </div>
+              <div ref={stageRef} aria-hidden="true" {...{ inert: '' } as object} className="pointer-events-none invisible absolute inset-0 [transform-style:preserve-3d]" />
             </div>
             {/* In their own layer, or the cube covers them while it moves. */}
             {!phone && arrow('left', 'absolute top-1/2 z-10 -translate-y-1/2 will-change-transform', { right: size + ARROW_GAP })}
