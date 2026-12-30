@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Check, Copy, Loader2, Share2, Trash2, X } from 'lucide-react';
+import { AlignJustify, AlignLeft, ArrowLeft, Check, Copy, Loader2, Share2, Trash2, X } from 'lucide-react';
 import { createProjectReviewLink, updateProject, deleteProject } from '../../lib/api';
 import ImageUploadField from './ImageUploadField';
 
@@ -21,6 +21,8 @@ interface Project {
   description_es?: string;
   description_alignment?: 'left' | 'center' | 'right' | 'justify';
   hidden: boolean;
+  home_label?: string;
+  home_label_es?: string;
 }
 
 interface Props {
@@ -65,7 +67,9 @@ export default function ProjectEditor({ project, onBack, onDeleted, onSaved }: P
         hero_foreground_image: draft.hero_foreground_image,
         description: draft.description,
         description_es: draft.description_es || '',
-        description_alignment: draft.description_alignment || 'center',
+        description_alignment: draft.description_alignment || 'left',
+        home_label: draft.home_label || '',
+        home_label_es: draft.home_label_es || '',
       });
       onSaved(updated);
     } catch {
@@ -172,6 +176,18 @@ export default function ProjectEditor({ project, onBack, onDeleted, onSaved }: P
               placeholder="e.g. Product design, UX strategy & visual direction"
             />
           </div>
+          {draft.type === 'case_study' && (
+            <div>
+              <label className={labelCls} htmlFor="home-label">Home label ({contentLanguage === 'en' ? 'English' : 'Español'})</label>
+              <input
+                id="home-label"
+                className={inputCls}
+                value={(contentLanguage === 'en' ? draft.home_label : draft.home_label_es) || ''}
+                onChange={e => set(contentLanguage === 'en' ? { home_label: e.target.value } : { home_label_es: e.target.value })}
+                placeholder="Short context below the name, e.g. Complex systems"
+              />
+            </div>
+          )}
           <div>
             <label className={labelCls}>Slug</label>
             <input className={inputCls} value={draft.slug} onChange={e => set({ slug: e.target.value })} />
@@ -186,11 +202,9 @@ export default function ProjectEditor({ project, onBack, onDeleted, onSaved }: P
                 <div className="flex items-center gap-0.5 rounded-[8px] border border-white/10 bg-white/[0.03] p-0.5">
                   {([
                   ['left', 'Align left', AlignLeft],
-                  ['center', 'Align center', AlignCenter],
-                  ['right', 'Align right', AlignRight],
                   ['justify', 'Justify text', AlignJustify],
                 ] as const).map(([alignment, label, Icon]) => {
-                  const isActive = (draft.description_alignment || 'center') === alignment;
+                  const isActive = (draft.description_alignment === 'justify' ? 'justify' : 'left') === alignment;
                   return (
                     <button
                       key={alignment}
@@ -214,7 +228,7 @@ export default function ProjectEditor({ project, onBack, onDeleted, onSaved }: P
               className={`${inputCls} resize-none`} rows={4}
                value={contentLanguage === 'en' ? draft.description : draft.description_es || ''}
                onChange={e => set(contentLanguage === 'en' ? { description: e.target.value } : { description_es: e.target.value })}
-              style={{ textAlign: draft.description_alignment || 'center' }}
+              style={{ textAlign: draft.description_alignment === 'justify' ? 'justify' : 'left' }}
             />
           </div>
         </div>

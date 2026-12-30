@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, ArrowRight, Plus, AlignLeft, Image as ImageIcon, X, LayoutGrid, GalleryHorizontal, SeparatorHorizontal, GripVertical, Globe } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, AlignLeft, Image as ImageIcon, X, LayoutGrid, GalleryHorizontal, SeparatorHorizontal, GripVertical, Globe, ListChecks, ChartNoAxesColumn, Lightbulb } from 'lucide-react';
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor, TouchSensor,
   useSensor, useSensors, type DragEndEvent,
@@ -10,9 +10,12 @@ import {
   SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates, arrayMove,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useSiteVisibility } from '../hooks/useSiteVisibility';
+import { useContentGuide } from '../hooks/useContentGuide';
 import { useNetworkState } from '../context/NetworkStateContext';
 import { getProjects, getEditorProjects, getReviewProject, updateProject } from '../lib/api';
 import { useLanguage } from '../context/LanguageContext';
+import CasePager from './CasePager';
 import RichTextEditor from './editor/RichTextEditor';
 import ImageDropZone from './editor/ImageDropZone';
 import ImageGridBlock, {
@@ -25,13 +28,16 @@ import ImageLightbox from './ImageLightbox';
 import HeroParallax from './HeroParallax';
 import ProgressiveImage from './ProgressiveImage';
 import WebsitePreview from './WebsitePreview';
+import {
+  CalloutBlock, CalloutBlockEditor, ItemsBlock, ItemsBlockEditor, createItem, type BlockItem,
+} from './blocks/CaseBlocks';
 
 type Mode = 'projects' | 'cases';
 type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
 
 interface ContentBlock {
   id: string;
-  type: 'richtext' | 'image' | 'imagegrid' | 'carousel' | 'sitepreview' | 'divider';
+  type: 'richtext' | 'image' | 'imagegrid' | 'carousel' | 'sitepreview' | 'divider' | 'facts' | 'metrics' | 'callout';
   // richtext
   html?: string;
   html_es?: string;
@@ -44,6 +50,11 @@ interface ContentBlock {
   columns?: GridColumnCount;
   rows?: GridRow[];
   visible_count?: CarouselVisibleCount;
+  // facts & metrics
+  items?: BlockItem[];
+  // callout
+  text?: string;
+  text_es?: string;
 }
 
 interface Project {
@@ -79,7 +90,37 @@ const BLOCK_OPTIONS: { type: BlockType; label: string; Icon: React.ElementType }
   { type: 'carousel',   label: 'Carousel',   Icon: GalleryHorizontal },
   { type: 'sitepreview', label: 'Website preview', Icon: Globe },
   { type: 'divider',    label: 'Divider',    Icon: SeparatorHorizontal },
+  { type: 'facts',      label: 'Project facts', Icon: ListChecks },
+  { type: 'metrics',    label: 'Results',    Icon: ChartNoAxesColumn },
+  { type: 'callout',    label: 'Key idea',   Icon: Lightbulb },
 ];
+
+// Everything starts on the same left line as the home (--guide), where the background lights are centered.
+// Text, dividers and media share one column width.
+const PAGE_GUTTER = 'pl-[var(--guide)] pr-5 md:pr-12';
+const CONTENT_WIDTH = 'w-full max-w-[960px]';
+
+function newBlockId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
+/** Starting outline for an empty case study. Empty facts and results stay hidden. */
+function caseStudyOutline(): ContentBlock[] {
+  const section = (title: string, title_es: string): ContentBlock => ({
+    id: newBlockId(), type: 'richtext', html: `<h2>${title}</h2><p></p>`, html_es: `<h2>${title_es}</h2><p></p>`,
+  });
+  return [
+    { id: newBlockId(), type: 'facts', items: [
+      createItem('Role', 'Rol'), createItem('Company', 'Empresa'), createItem('Period', 'Periodo'), createItem('Scope', 'Alcance'),
+    ] },
+    section('The problem', 'El problema'),
+    { id: newBlockId(), type: 'callout', text: '', text_es: '' },
+    section('The solution', 'La solución'),
+    { id: newBlockId(), type: 'image' },
+    section('Results', 'Resultados'),
+    { id: newBlockId(), type: 'metrics', items: [createItem(), createItem()] },
+  ];
+}
 
 function AddBlockButton({ onAdd }: { onAdd: (type: BlockType) => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -130,7 +171,7 @@ function AddBlockButton({ onAdd }: { onAdd: (type: BlockType) => void }) {
   );
 }
 
-function SortableContentSection({ id, children }: { id: string; children: ReactNode }) {
+function SortableContentSection({ id, className, children }: { id: string; className: string; children: ReactNode }) {
   const {
     attributes,
     listeners,
@@ -148,7 +189,7 @@ function SortableContentSection({ id, children }: { id: string; children: ReactN
         transition,
         opacity: isDragging ? 0.55 : 1,
       }}
-      className={`relative group/block mb-1 ${isDragging ? 'z-20' : ''}`}
+      className={`relative group/block mb-1 ${className} ${isDragging ? 'z-20' : ''}`}
     >
       <button
         type="button"
@@ -186,10 +227,12 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
   const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string } | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const { language, t } = useLanguage();
+  const { projects_grid_columns } = useSiteVisibility();
+  const guide = useContentGuide(projects_grid_columns);
 
   const apiType = mode === 'projects' ? 'ui_project' : 'case_study';
-  const listPath = mode === 'projects' ? '/projects' : '/cases';
-  const detailPath = listPath;
+  const detailPath = mode === 'projects' ? '/projects' : '/cases';
+  const listPath = '/';
   const canEdit = editorMode && !reviewMode;
 
   // Authenticated editors can resolve hidden project details even before the
@@ -321,7 +364,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
   }
 
   function insertBlock(type: BlockType, atIndex: number) {
-    const blockId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const blockId = newBlockId();
     let newBlock: ContentBlock = { id: blockId, type };
     if (type === 'imagegrid') {
       newBlock = {
@@ -332,11 +375,18 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
       };
     }
     if (type === 'carousel')  newBlock = { ...newBlock, images: [], visible_count: 3 };
+    if (type === 'facts' || type === 'metrics') newBlock = { ...newBlock, items: [createItem()] };
     const next = [
       ...contentBlocks.slice(0, atIndex),
       newBlock,
       ...contentBlocks.slice(atIndex),
     ];
+    setContentBlocks(next);
+    scheduleAutoSave(next);
+  }
+
+  function addCaseStudyOutline() {
+    const next = caseStudyOutline();
     setContentBlocks(next);
     scheduleAutoSave(next);
   }
@@ -355,6 +405,12 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
 
   function localizeBlock(block: ContentBlock): ContentBlock {
     const localizedBlock = { ...block, html: localized(block.html, block.html_es), caption: localized(block.caption, block.caption_es) };
+    if (block.type === 'callout') localizedBlock.text = localized(block.text, block.text_es);
+    if (localizedBlock.items) localizedBlock.items = localizedBlock.items.map(item => ({
+      ...item,
+      label: localized(item.label, item.label_es),
+      value: localized(item.value, item.value_es),
+    }));
     if (localizedBlock.images) localizedBlock.images = localizedBlock.images.map(image => ({
       ...image,
       caption: localized(image.caption, (image as GridImageItem & { caption_es?: string }).caption_es),
@@ -424,33 +480,47 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
     return () => window.removeEventListener('keydown', handler);
   }, [prevItem, nextItem, navigate, listPath, detailPath, reviewMode]);
 
+  // Show the project name in the sticky bar only after the page title leaves the screen.
+  const titleRef = useRef<HTMLDivElement>(null);
+  const [titleVisible, setTitleVisible] = useState(true);
+  useEffect(() => {
+    if (!titleRef.current) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setTitleVisible(entry.isIntersecting),
+      { rootMargin: '-60px 0px 0px 0px' },
+    );
+    observer.observe(titleRef.current);
+    return () => observer.disconnect();
+  }, [item?.id]);
+
   if (!item) return null;
 
   const description = localized(item.description, (item as Project & { description_es?: string }).description_es);
   const paragraphs = description.split('\n\n').filter(Boolean);
   const accentColor = item.accent_color || item.background_color || '#1c1c1c';
   const textColor = /^#[0-9a-f]{6}$/i.test(item.text_color || '') ? item.text_color! : '#ffffff';
-  const descriptionAlignment = ['left', 'center', 'right', 'justify'].includes(item.description_alignment || '')
-    ? item.description_alignment!
-    : 'center';
+  // Text follows the left guide line, so older centered or right-aligned descriptions read as left.
+  const descriptionAlignment = item.description_alignment === 'justify' ? 'justify' : 'left';
+  const subtitle = localized(item.subtitle, item.subtitle_es).trim();
   const projectBodyStyle = {
     fontFamily: "'Source Sans 3', sans-serif",
-    fontSize: '1rem',
+    fontSize: '1.0625rem',
     fontWeight: 400,
-    lineHeight: 1.5,
+    lineHeight: 1.6,
     '--project-text-color': textColor,
   } as CSSProperties;
 
   return (
     <div
-      className="absolute inset-0 overflow-y-auto"
+      className="guide-aligned absolute inset-0 overflow-y-auto"
+      style={{ '--guide': `${guide.left}px` } as CSSProperties}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
 
         {/* ── Sticky header ─────────────────────────────────────────────── */}
         <motion.div
-          className="sticky top-0 relative flex items-center justify-center px-6 py-5 gap-6"
+          className={`sticky top-0 relative flex min-h-[76px] items-center gap-3 py-5 ${PAGE_GUTTER}`}
           style={{ zIndex: 20 }}
         >
           <motion.div
@@ -480,21 +550,15 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
             <ArrowLeft size={20} strokeWidth={1.5} style={{ color: textColor }} />
           </motion.button>
 
-          <div className="relative z-10 min-w-0 max-w-[min(55vw,520px)] text-center">
-            <h1
-              className="truncate text-[1.25rem] font-semibold uppercase"
-              style={{ fontFamily: "'Source Sans 3', sans-serif", letterSpacing: '0.2em', color: textColor }}
+          <div className="relative z-10 min-w-0 max-w-[min(55vw,520px)] md:order-last md:pl-2">
+            {/* The page title below is the real heading; this copy appears once it scrolls away. */}
+            <p
+              aria-hidden="true"
+              className={`truncate text-[1.05rem] font-semibold transition-opacity duration-300 ${titleVisible ? 'opacity-0' : 'opacity-100'}`}
+              style={{ color: textColor }}
             >
               {item.name}
-            </h1>
-             {localized(item.subtitle, (item as Project & { subtitle_es?: string }).subtitle_es).trim() && (
-              <p
-                className="mt-0.5 hidden truncate text-[0.72rem] leading-tight md:block opacity-55"
-                style={{ fontFamily: "'Source Sans 3', sans-serif", color: textColor }}
-              >
-                 {localized(item.subtitle, (item as Project & { subtitle_es?: string }).subtitle_es)}
-              </p>
-            )}
+            </p>
           </div>
 
           <motion.button
@@ -506,26 +570,24 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
           </motion.button>
         </motion.div>
 
-        {/* Keep the mobile subtitle out of the navigation row so it cannot
-            overlap the next/close controls on narrow screens. */}
-         {localized(item.subtitle, (item as Project & { subtitle_es?: string }).subtitle_es).trim() && (
-          <div className="px-8 pt-3 md:hidden">
-            <p
-              className="text-center text-[0.78rem] leading-snug opacity-55"
-              style={{ fontFamily: "'Source Sans 3', sans-serif", color: textColor }}
-            >
-               {localized(item.subtitle, (item as Project & { subtitle_es?: string }).subtitle_es)}
-            </p>
+        {/* ── Title ─────────────────────────────────────────────────────── */}
+        <header className={`pt-4 md:pt-6 ${PAGE_GUTTER}`} style={{ color: textColor }}>
+          <div ref={titleRef} className={CONTENT_WIDTH}>
+            <h1 className="text-balance text-[2.3rem] font-bold leading-[1.1] tracking-[-0.015em] md:text-[3rem]">{item.name}</h1>
+            {subtitle && (
+              <p className="mt-2 text-balance text-[1.1rem] leading-snug opacity-75 md:text-[1.25rem]">{subtitle}</p>
+            )}
           </div>
-        )}
+        </header>
 
         {/* ── Hero image ────────────────────────────────────────────────── */}
-        <div className="px-8 pb-4 pt-6 md:pt-6">
+        {(item.hero_image || mode === 'projects') && (
+        <div className={`pb-6 pt-10 ${PAGE_GUTTER}`}>
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className="relative mx-auto max-w-[760px]"
+            className={`relative ${CONTENT_WIDTH}`}
           >
             {item.hero_image ? (
               <HeroParallax
@@ -554,6 +616,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
             )}
           </motion.div>
         </div>
+        )}
 
         {/* ── Description ───────────────────────────────────────────────── */}
         {paragraphs.length > 0 && (
@@ -561,12 +624,12 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.15 }}
-            className="project-body-copy px-8 py-6 max-w-[760px] mx-auto"
+            className={`py-6 ${PAGE_GUTTER}`}
             style={{ textAlign: descriptionAlignment }}
           >
             {paragraphs.map((p, i) => (
-              <p key={i} className="mb-4 last:mb-0 opacity-65"
-                style={{ fontFamily: "'Source Sans 3', sans-serif", color: textColor }}>
+              <p key={i} className={`mb-4 text-[1.15rem] leading-[1.55] opacity-85 last:mb-0 md:text-[1.25rem] ${CONTENT_WIDTH}`}
+                style={{ color: textColor }}>
                 {p}
               </p>
             ))}
@@ -574,7 +637,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
         )}
 
         {/* ── Content blocks ────────────────────────────────────────────── */}
-        <div className="px-8 pb-20 max-w-[760px] mx-auto">
+        <div className={`pb-20 pt-4 ${PAGE_GUTTER}`}>
           {canEdit ? (
             /* ── Edit mode ── */
             <>
@@ -585,6 +648,15 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
                   style={{ fontFamily: "'Source Sans 3', sans-serif" }}>
                   Hover the line above and click + to add content
                 </p>
+              )}
+              {contentBlocks.length === 0 && mode === 'cases' && (
+                <button
+                  type="button"
+                  onClick={addCaseStudyOutline}
+                  className="mx-auto flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-[0.85rem] text-white/75 transition-colors hover:border-white/45 hover:text-white"
+                >
+                  <ListChecks size={14} strokeWidth={1.5} /> Start with the case study outline
+                </button>
               )}
 
               <DndContext
@@ -597,7 +669,7 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
                   strategy={verticalListSortingStrategy}
                 >
                   {contentBlocks.map((block, idx) => (
-                    <SortableContentSection key={block.id} id={block.id}>
+                    <SortableContentSection key={block.id} id={block.id} className={CONTENT_WIDTH}>
 
                       {/* Delete button */}
                       <button
@@ -628,6 +700,22 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
                             content={((blockLanguages[block.id] || 'en') === 'es' ? block.html_es : block.html) || ''}
                             onChange={html => updateBlock(block.id, (blockLanguages[block.id] || 'en') === 'es' ? { html_es: html } : { html })}
                             placeholder="Write something…"
+                            leftAligned
+                          />
+                        )}
+                        {(block.type === 'facts' || block.type === 'metrics') && (
+                          <ItemsBlockEditor
+                            variant={block.type}
+                            items={block.items || []}
+                            lang={blockLanguages[block.id] || 'en'}
+                            onChange={items => updateBlock(block.id, { items })}
+                          />
+                        )}
+                        {block.type === 'callout' && (
+                          <CalloutBlockEditor
+                            value={((blockLanguages[block.id] || 'en') === 'es' ? block.text_es : block.text) || ''}
+                            placeholder={(blockLanguages[block.id] || 'en') === 'es' ? block.text : undefined}
+                            onChange={text => updateBlock(block.id, (blockLanguages[block.id] || 'en') === 'es' ? { text_es: text } : { text })}
                           />
                         )}
                         {block.type === 'image' && (
@@ -703,7 +791,13 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
               {contentBlocks.map(rawBlock => {
                 const block = localizeBlock(rawBlock);
                 return (
-                <div key={block.id} className="mb-8">
+                <div key={block.id} className={`mb-10 ${CONTENT_WIDTH}`}>
+                  {(block.type === 'facts' || block.type === 'metrics') && (
+                    <ItemsBlock variant={block.type} items={block.items || []} color={textColor} />
+                  )}
+                  {block.type === 'callout' && (
+                    <CalloutBlock text={block.text || ''} color={textColor} />
+                  )}
                   {block.type === 'richtext' && block.html && (
                     <div
                       className="project-rich-text project-body-copy prose prose-invert max-w-none"
@@ -755,14 +849,26 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
           )}
         </div>
 
-        {/* ── Navigation instructions ────────────────────────────────────── */}
-        <div
-          className="px-8 pb-32 pt-2 text-center text-[0.7rem] uppercase tracking-[0.16em] opacity-45 md:pb-12"
-          style={{ fontFamily: "'Source Sans 3', sans-serif", color: textColor }}
-        >
-           <p className="hidden md:block">{t('nextPrevious')}</p>
-           <p className="md:hidden">{t('swipe')}</p>
-        </div>
+        {/* ── Case pager, or navigation instructions on projects ─────────── */}
+        {mode === 'cases' && !reviewMode ? (
+          <div className={`pb-32 md:pb-16 ${PAGE_GUTTER}`}>
+            <CasePager
+              previous={prevItem}
+              next={nextItem}
+              position={currentIndex + 1}
+              total={items.length}
+              color={textColor}
+            />
+          </div>
+        ) : (
+          <div
+            className={`pb-32 pt-2 text-[0.7rem] uppercase tracking-[0.16em] opacity-45 md:pb-12 ${PAGE_GUTTER}`}
+            style={{ fontFamily: "'Source Sans 3', sans-serif", color: textColor }}
+          >
+             <p className="hidden md:block">{t('nextPrevious')}</p>
+             <p className="md:hidden">{t('swipe')}</p>
+          </div>
+        )}
 
         {/* ── Auto-save status toast ─────────────────────────────────────── */}
         <AnimatePresence>

@@ -16,3 +16,16 @@ export function withAlpha(color: string, alpha: number) {
 
   return value;
 }
+
+/** Dark or white text, whichever contrasts more with a hex background (WCAG luminance). */
+export function readableTextColor(background: string) {
+  const hex = background.trim().replace('#', '');
+  const full = /^[\da-f]{3}$/i.test(hex) ? [...hex].map(channel => channel + channel).join('') : hex;
+  if (!/^[\da-f]{6}$/i.test(full)) return '#ffffff';
+  const [r, g, b] = [0, 2, 4].map(start => {
+    const channel = parseInt(full.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.0605 ? '#ffffff' : '#1c1c1c';
+}

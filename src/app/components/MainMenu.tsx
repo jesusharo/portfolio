@@ -1,8 +1,9 @@
-import { BookMarked, Mail, Sparkles, PenTool } from 'lucide-react';
+import { LayoutGrid, Mail, Sparkles } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router';
 import type { SVGProps } from 'react';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
 import { useLanguage } from '../context/LanguageContext';
+import { contactMailto } from '../lib/contact';
 
 function AboutMeIcon({ className, style }: SVGProps<SVGSVGElement>) {
   return (
@@ -30,18 +31,16 @@ function AboutMeIcon({ className, style }: SVGProps<SVGSVGElement>) {
 export default function MainMenu({ detailTextColor }: { detailTextColor?: string | null }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { case_studies_visible, agent_visible } = useSiteVisibility();
+  const { agent_visible, loading } = useSiteVisibility();
   const { language, toggleLanguage, t } = useLanguage();
 
   const links = [
-    { id: 'projects', label: t('projects'),  icon: PenTool,     path: '/projects' },
-    { id: 'cases',    label: t('cases'), icon: BookMarked,  path: '/cases' },
+    { id: 'home',     label: t('home'),         icon: LayoutGrid,  path: '/' },
     { id: 'agent',    label: t('agent'),        icon: Sparkles,    path: '/agent' },
     { id: 'about',    label: t('about'),     icon: AboutMeIcon, path: '/about' },
     { id: 'contact',  label: t('contact'),      icon: Mail,        path: '/contact' },
   ].filter(link =>
-    (link.id !== 'cases' || case_studies_visible) &&
-    (link.id !== 'agent' || agent_visible)
+    link.id !== 'agent' || (agent_visible && !loading)
   );
 
   const isActive = (path: string) =>
@@ -53,14 +52,12 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
     const Icon = link.icon;
     const active = isActive(link.path);
     const isContact = link.id === 'contact';
-    const contactMailto = `mailto:jharolozano@gmail.com?subject=${encodeURIComponent(
-      language === 'es' ? 'Hola desde tu portafolio' : 'Hello from your portfolio',
-    )}`;
     return (
       <button
         key={link.id}
-        onClick={() => isContact ? window.location.href = contactMailto : navigate(link.path)}
+        onClick={() => isContact ? window.location.href = contactMailto(language) : navigate(link.path)}
         aria-label={link.label}
+        aria-current={active ? 'page' : undefined}
         className={`${desktop ? 'group relative' : ''} cursor-pointer flex items-center justify-center rounded-full transition-all duration-200 ${
           active
             ? 'size-[52px] bg-[#d25d5f] text-white'

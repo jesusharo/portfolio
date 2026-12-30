@@ -36,9 +36,11 @@ interface Props {
   content: string;
   onChange: (html: string) => void;
   placeholder?: string;
+  /** Hide center and right alignment where the page keeps one left line. */
+  leftAligned?: boolean;
 }
 
-export default function RichTextEditor({ content, onChange, placeholder }: Props) {
+export default function RichTextEditor({ content, onChange, placeholder, leftAligned = false }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -103,8 +105,8 @@ export default function RichTextEditor({ content, onChange, placeholder }: Props
         {btn(() => editor.chain().focus().toggleHeading({ level: 2 }).run(), editor.isActive('heading', { level: 2 }), 'Heading', Heading2)}
         <div className="w-px bg-white/10 mx-1" />
         {btn(() => editor.chain().focus().setTextAlign('left').run(), editor.isActive({ textAlign: 'left' }), 'Align left', AlignLeft)}
-        {btn(() => editor.chain().focus().setTextAlign('center').run(), editor.isActive({ textAlign: 'center' }), 'Align center', AlignCenter)}
-        {btn(() => editor.chain().focus().setTextAlign('right').run(), editor.isActive({ textAlign: 'right' }), 'Align right', AlignRight)}
+        {!leftAligned && btn(() => editor.chain().focus().setTextAlign('center').run(), editor.isActive({ textAlign: 'center' }), 'Align center', AlignCenter)}
+        {!leftAligned && btn(() => editor.chain().focus().setTextAlign('right').run(), editor.isActive({ textAlign: 'right' }), 'Align right', AlignRight)}
         {btn(() => editor.chain().focus().setTextAlign('justify').run(), editor.isActive({ textAlign: 'justify' }), 'Justify text', AlignJustify)}
         <div className="w-px bg-white/10 mx-1" />
         <select

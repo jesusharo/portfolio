@@ -157,6 +157,27 @@ export function sanitizeContentBlocks(blocks) {
         ...(typeof block.html_es === 'string' ? { html_es: sanitizeRichText(block.html_es) } : {}),
       };
     }
+    if (block?.type === 'facts' || block?.type === 'metrics') {
+      return {
+        id: sanitizePlainText(block.id),
+        type: block.type,
+        items: (Array.isArray(block.items) ? block.items : []).slice(0, 12).map((item, index) => ({
+          id: sanitizePlainText(item?.id) || `item-${index + 1}`,
+          label: sanitizePlainText(item?.label),
+          label_es: sanitizePlainText(item?.label_es),
+          value: sanitizePlainText(item?.value),
+          value_es: sanitizePlainText(item?.value_es),
+        })),
+      };
+    }
+    if (block?.type === 'callout') {
+      return {
+        id: sanitizePlainText(block.id),
+        type: 'callout',
+        text: sanitizeMultilinePlainText(block.text),
+        text_es: sanitizeMultilinePlainText(block.text_es),
+      };
+    }
     if (block?.type === 'image') {
       return sanitizeCaptionFields(block);
     }

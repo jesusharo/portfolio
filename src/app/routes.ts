@@ -1,9 +1,8 @@
-import { createBrowserRouter } from "react-router";
+import { createElement } from "react";
+import { createBrowserRouter, Navigate } from "react-router";
 import Root from "./components/Root";
-import HomeRedirect from "./components/HomeRedirect";
+import HomeView from "./components/HomeView";
 import ChatView from "./components/ChatView";
-import ProjectsView from "./components/ProjectsView";
-import CaseStudiesView from "./components/CaseStudiesView";
 import ProjectDetailProjects from "./components/ProjectDetailProjects";
 import ProjectDetailCases from "./components/ProjectDetailCases";
 import ContactView from "./components/ContactView";
@@ -11,17 +10,20 @@ import AboutView from "./components/AboutView";
 import NotFound from "./components/NotFound";
 import ProjectReview from "./components/ProjectReview";
 
+const ToHome = () => createElement(Navigate, { to: "/", replace: true });
+
 export const router = createBrowserRouter([
   {
     path: "/",
     Component: Root,
     children: [
-      { index: true, Component: HomeRedirect },
+      { index: true, Component: HomeView },
       { path: "agent", Component: ChatView },
       { path: "chat/:conversationId", Component: ChatView },
-      { path: "projects", Component: ProjectsView },
       { path: "projects/:id", Component: ProjectDetailProjects },
-      { path: "cases", Component: CaseStudiesView },
+      // Projects and case studies live in the home launcher; keep old links working.
+      { path: "projects", Component: ToHome },
+      { path: "cases", Component: ToHome },
       { path: "cases/:id", Component: ProjectDetailCases },
       { path: "review/:token", Component: ProjectReview },
       { path: "contact", Component: ContactView },

@@ -30,3 +30,27 @@ body, #root {
 .project-rich-text ::marker {
   color: var(--project-text-color);
 }
+
+/* Project pages keep one left line; texts saved as centered or right-aligned follow it too. */
+.guide-aligned :is(
+  [style*="text-align: center"], [style*="text-align:center"],
+  [style*="text-align: right"], [style*="text-align:right"]
+) {
+  text-align: left !important;
+}
+
+/* Section headings and paragraph rhythm inside a project page. */
+.project-rich-text h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.project-rich-text h2 + p {
+  margin-top: 0.6rem;
+}
+
+.project-rich-text p + p {
+  margin-top: 0.9rem;
+}

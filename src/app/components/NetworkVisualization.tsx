@@ -1,7 +1,10 @@
 import { motion, useAnimationFrame, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
 import { useEffect, useMemo, useRef } from 'react';
 import svgPaths from '../../imports/svg-qeyvz6rlpu';
+import { useLocation } from 'react-router';
 import { useNetworkState } from '../context/NetworkStateContext';
+import { useSiteVisibility } from '../hooks/useSiteVisibility';
+import { useContentGuide } from '../hooks/useContentGuide';
 
 const CANVAS_WIDTH = 965;
 const CANVAS_HEIGHT = 961.324;
@@ -148,6 +151,11 @@ function FloatingNode({ node, fillOpacity, mouseX, mouseY, reduceMotion }: Float
 export default function NetworkVisualization() {
   const { networkState } = useNetworkState();
   const scale = SCALE_BY_STATE[networkState];
+  const { pathname } = useLocation();
+  const { projects_grid_columns } = useSiteVisibility();
+  const guide = useContentGuide(projects_grid_columns);
+  // On the home and the project pages the circle is centered on the line where the content starts.
+  const onGuide = pathname === '/' || /^\/(projects|cases|review)\/.+/.test(pathname);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion() ?? false;
@@ -315,8 +323,14 @@ export default function NetworkVisualization() {
   return (
     <>
       <motion.div
+        className="absolute left-0 top-1/2"
+        initial={false}
+        animate={{ x: onGuide ? guide.left : window.innerWidth / 2 }}
+        transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
+      >
+      <motion.div
         ref={containerRef}
-        className="absolute h-[961.324px] left-[50%] -translate-x-1/2 top-[50%] -translate-y-1/2 w-[965px] pointer-events-none origin-center"
+        className="absolute h-[961.324px] left-0 -translate-x-1/2 top-0 -translate-y-1/2 w-[965px] pointer-events-none origin-center"
         animate={{ scale }}
         transition={{ duration: 0.8, ease: [0.25, 0.46, 0.45, 0.94] }}
         style={{ filter: 'blur(8px)', x: smoothGyroOffsetX, y: smoothGyroOffsetY }}
@@ -329,6 +343,7 @@ export default function NetworkVisualization() {
         {nodes.map((node) => (
           <FloatingNode key={node.index} node={node} fillOpacity={nodeOpacities[node.index]} mouseX={mouseX} mouseY={mouseY} reduceMotion={reduceMotion} />
         ))}
+      </motion.div>
       </motion.div>
     </>
   );

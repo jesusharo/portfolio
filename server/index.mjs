@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { query } from './db.mjs';
+import { runContentSeeds } from './content-seeds.mjs';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -29,6 +30,7 @@ async function migrate() {
   try {
     const sql = readFileSync(join(__dirname, 'schema.sql'), 'utf8');
     await query(sql);
+    await runContentSeeds();
     console.log('✓ Schema ready');
   } catch (err) {
     console.error('Migration error:', err.message);

@@ -8,7 +8,7 @@ export default function ProjectDetailCases() {
   const { editorAuthed } = useNetworkState();
   if (loading) return null;
   if (!case_studies_visible && !editorAuthed) {
-    return <Navigate to="/projects" replace />;
+    return <Navigate to="/" replace />;
   }
   return <ProjectDetail mode="cases" />;
 }

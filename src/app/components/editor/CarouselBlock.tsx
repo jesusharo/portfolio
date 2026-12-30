@@ -247,7 +247,7 @@ export default function CarouselBlock({
                 <ChevronLeft size={14} />
               </button>
             )}
-            <div className="relative min-w-0 flex-1 overflow-hidden">
+            <div className="relative min-w-0 flex-1 overflow-hidden md:-mx-1">
               <div className="flex items-start pt-5 min-[900px]:pb-12 min-[900px]:pt-8">
                 {visibleCount <= 2 ? (
                   <AnimatePresence initial={false} mode="wait">
@@ -371,7 +371,7 @@ export default function CarouselBlock({
             <ChevronLeft size={18} strokeWidth={1.5} />
           </button>
         )}
-        <div className="relative min-w-0 flex-1 overflow-hidden">
+        <div className="relative min-w-0 flex-1 overflow-hidden md:-mx-1">
           <div className="flex items-start pt-5 min-[900px]:pb-12 min-[900px]:pt-8">
               {visibleCount <= 2 ? (
                 <AnimatePresence initial={false} mode="wait">

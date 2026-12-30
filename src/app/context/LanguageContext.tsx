@@ -3,14 +3,17 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Language = 'en' | 'es';
 
 const dictionary: Record<string, { en: string; es: string }> = {
-  projects: { en: 'Work', es: 'Trabajo' },
-  cases: { en: 'Case studies', es: 'Casos de estudio' },
   agent: { en: 'Agent', es: 'Agente' },
-  about: { en: 'About me', es: 'Sobre mí' },
+  about: { en: 'About me and resume', es: 'Sobre mí y CV' },
   contact: { en: 'Contact', es: 'Contacto' },
-  uiProjects: { en: 'Work', es: 'Trabajo' },
   caseStudies: { en: 'Case Studies', es: 'Casos de estudio' },
+  selectedProjects: { en: 'Selected Projects', es: 'Proyectos seleccionados' },
+  home: { en: 'Home', es: 'Inicio' },
   open: { en: 'Open', es: 'Abrir' },
+  previousCase: { en: 'Previous', es: 'Anterior' },
+  nextCase: { en: 'Next', es: 'Siguiente' },
+  previousCaseStudy: { en: 'Previous case study', es: 'Caso de estudio anterior' },
+  nextCaseStudy: { en: 'Next case study', es: 'Siguiente caso de estudio' },
   nextPrevious: { en: 'Press next/previous keys to change between projects.', es: 'Presiona las teclas anterior/siguiente para cambiar de proyecto.' },
   swipe: { en: 'Swipe left/right to change project.', es: 'Desliza a la izquierda/derecha para cambiar de proyecto.' },
   unsaved: { en: 'Unsaved changes', es: 'Cambios sin guardar' },

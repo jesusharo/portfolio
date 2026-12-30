@@ -110,6 +110,10 @@ function blocksToText(blocks) {
   if (!Array.isArray(blocks)) return '';
   return blocks.map(b => {
     if (b.type === 'richtext') return stripHtml(b.html);
+    if (b.type === 'facts' || b.type === 'metrics') {
+      return (b.items || []).filter(i => i.value).map(i => `${i.label}: ${i.value}`).join('\n');
+    }
+    if (b.type === 'callout') return b.text || '';
     if (b.type === 'image' && b.caption) return `[Image: ${b.caption}]`;
     return '';
   }).filter(Boolean).join('\n');
@@ -117,7 +121,10 @@ function blocksToText(blocks) {
 
 async function buildContext() {
   const [projectsResult, aboutResult] = await Promise.all([
-    query(`SELECT id, type, name, description, content_blocks FROM projects WHERE hidden = false ORDER BY sort_order`),
+    query(`SELECT id, type, name, description, content_blocks FROM projects
+           WHERE hidden = false
+             AND (type <> 'case_study' OR COALESCE((SELECT case_studies_visible FROM site_settings WHERE id = 1), true))
+           ORDER BY sort_order`),
     query(`SELECT content_html, resume_content FROM about_content WHERE id = 1`),
   ]);
   return {
@@ -289,7 +296,10 @@ router.post('/chat', async (req, res) => {
 router.get('/suggestions', async (req, res) => {
   try {
     const result = await query(
-      `SELECT id, type, name FROM projects WHERE hidden = false ORDER BY sort_order`
+      `SELECT id, type, name FROM projects
+           WHERE hidden = false
+             AND (type <> 'case_study' OR COALESCE((SELECT case_studies_visible FROM site_settings WHERE id = 1), true))
+           ORDER BY sort_order`
     );
     res.json({ projects: result.rows });
   } catch (err) {

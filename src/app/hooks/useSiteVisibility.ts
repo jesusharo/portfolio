@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getSiteSettings } from '../lib/api';
+import { getSiteSettings, type HomeIntro } from '../lib/api';
 import { useNetworkState } from '../context/NetworkStateContext';
 
 export interface SiteVisibility {
@@ -7,6 +7,7 @@ export interface SiteVisibility {
   agent_visible: boolean;
   projects_grid_columns: number;
   case_studies_grid_columns: number;
+  home_intro: HomeIntro;
 }
 
 const DEFAULT_VISIBILITY: SiteVisibility = {
@@ -14,6 +15,8 @@ const DEFAULT_VISIBILITY: SiteVisibility = {
   agent_visible: true,
   projects_grid_columns: 4,
   case_studies_grid_columns: 4,
+  // Only used if settings cannot be loaded; the server owns the real defaults.
+  home_intro: { visible: true, name: 'Jesús Haro', title: 'Workbook', title_es: '', role: 'Senior Product Designer', role_es: '', tagline: '', tagline_es: '' },
 };
 
 export function useSiteVisibility() {
@@ -33,6 +36,7 @@ export function useSiteVisibility() {
           agent_visible: settings.agent_visible !== false,
           projects_grid_columns: settings.projects_grid_columns ?? 4,
           case_studies_grid_columns: settings.case_studies_grid_columns ?? 4,
+          home_intro: settings.home_intro ?? DEFAULT_VISIBILITY.home_intro,
         });
       })
       .catch(() => {

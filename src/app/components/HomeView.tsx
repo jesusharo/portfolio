@@ -1,0 +1,108 @@
+import { useEffect, useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router';
+import { motion } from 'motion/react';
+import PageTransition from './PageTransition';
+import CaseCarousel from './CaseCarousel';
+import SectionTitle from './SectionTitle';
+import LauncherTile, { type LauncherProject } from './LauncherTile';
+import { getProjects } from '../lib/api';
+import { localized } from '../lib/localizedContent';
+import { useLanguage } from '../context/LanguageContext';
+import { useNetworkState } from '../context/NetworkStateContext';
+import { useSiteVisibility } from '../hooks/useSiteVisibility';
+import { PROJECT_GAP, PROJECT_TILE, useContentGuide } from '../hooks/useContentGuide';
+
+// Room for the main menu plus the carousel arrows on the left of the content.
+const SIDE_ARROWS_MIN_MARGIN = 140;
+
+export default function HomeView() {
+  const navigate = useNavigate();
+  const { dataVersion } = useNetworkState();
+  const { language, t } = useLanguage();
+  const { home_intro: intro, case_studies_visible, projects_grid_columns, loading } = useSiteVisibility();
+  const guide = useContentGuide(projects_grid_columns);
+  const [projects, setProjects] = useState<LauncherProject[]>([]);
+  const [cases, setCases] = useState<LauncherProject[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = (type: string, apply: (items: LauncherProject[]) => void) =>
+      getProjects(type)
+        .then(data => { if (!cancelled) apply(Array.isArray(data) ? data : []); })
+        .catch(() => {});
+    load('ui_project', setProjects);
+    load('case_study', setCases);
+    return () => { cancelled = true; };
+  }, [dataVersion]);
+
+  // Keep the current page on screen while settings refresh after an edit.
+  const [ready, setReady] = useState(false);
+  useEffect(() => { if (!loading) setReady(true); }, [loading]);
+  if (!ready) return null;
+
+  const showCases = case_studies_visible && cases.length > 0;
+  const title = localized(intro, 'title', language);
+  const role = localized(intro, 'role', language);
+  const tagline = localized(intro, 'tagline', language);
+
+  return (
+    <PageTransition>
+      <div className="absolute inset-0 overflow-y-auto overscroll-contain">
+        <main className="flex min-h-full w-full pb-32 pt-16 md:py-6" style={{ paddingLeft: guide.left }}>
+          {/* One column, centered on the page: everything inside starts on the shared guide line. */}
+          <div
+            className="flex flex-col justify-center gap-10 md:gap-9"
+            style={{ width: guide.width }}
+          >
+          {intro.visible && (intro.name || title || role || tagline) && (
+            <motion.header
+              className="flex flex-col items-start text-left"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: 'easeOut' }}
+            >
+              {intro.name && (
+                <h1 className="text-[1rem] font-normal leading-snug text-white md:text-[1.05rem]">{intro.name}</h1>
+              )}
+              {role && (
+                <p className="text-balance text-[1.25rem] font-normal leading-snug text-[#d25d5f] md:text-[1.45rem]">{role}</p>
+              )}
+              {tagline && (
+                <p className="mt-1 max-w-[34rem] text-balance text-[1rem] leading-normal text-white/50 md:text-[1.05rem]">{tagline}</p>
+              )}
+              {title && (
+                <h2 className="mt-8 text-balance text-[2.1rem] font-bold leading-[1.1] tracking-[-0.015em] text-white first:mt-0 md:text-[2.75rem]">{title}</h2>
+              )}
+            </motion.header>
+          )}
+
+          {showCases && (
+            <CaseCarousel
+              cases={cases}
+              onOpen={id => navigate(`/cases/${id}`)}
+              visible={guide.isPhone ? 1 : 2}
+              sideArrows={guide.left >= SIDE_ARROWS_MIN_MARGIN}
+            />
+          )}
+
+          {projects.length > 0 && (
+            <section className="flex w-full flex-col gap-4" aria-label={t('selectedProjects')}>
+              <SectionTitle>{t('selectedProjects')}</SectionTitle>
+              <div
+                className="flex w-full flex-wrap gap-3 md:max-w-[var(--projects-width)]"
+                style={{ '--projects-width': `${projects_grid_columns * (PROJECT_TILE + PROJECT_GAP) - PROJECT_GAP}px` } as CSSProperties}
+              >
+                {projects.map((project, index) => (
+                  <div key={project.id} className="w-[calc((100%-0.75rem)/2)] md:w-[184px]">
+                    <LauncherTile project={project} index={index} onOpen={() => navigate(`/projects/${project.id}`)} />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          </div>
+        </main>
+      </div>
+    </PageTransition>
+  );
+}

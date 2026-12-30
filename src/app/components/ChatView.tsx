@@ -80,7 +80,7 @@ export default function ChatView() {
   }, [activeConversation?.messages]);
 
   if (visibilityLoading) return null;
-  if (!agent_visible) return <Navigate to="/projects" replace />;
+  if (!agent_visible) return <Navigate to="/" replace />;
 
   return (
     <PageTransition>
