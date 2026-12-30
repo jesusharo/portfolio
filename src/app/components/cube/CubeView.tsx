@@ -24,23 +24,22 @@ const SLOTS: Record<Slot, { rotate: string; normal: [number, number, number] }> 
   down: { rotate: 'rotateX(-90deg)', normal: [0, 1, 0] },
 };
 
+/** Space between the front face and each of the four arrows. */
+const ARROW_GAP = 16;
+
 const KEYS: Record<string, Turn> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
 /** The cube keeps its position while the visitor opens a project and comes back. */
 let lastPosition: CubePosition = { side: 0, pole: null };
 
-/** Plain sides of the cube, lit from above. */
-const TOP_COLOR = '#3f3f3f';
-const SIDE_COLOR = '#2f2f2f';
 
 export default function CubeView() {
   const { language, t } = useLanguage();
   const { dataVersion, setCubeFront, cubeRequest, requestCubeFace } = useNetworkState();
   const { home_intro: intro, case_studies_visible, loading } = useSiteVisibility();
-  const { size, depth, phone } = useCubeSize();
+  const { size, phone } = useCubeSize();
   const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[] }>({ projects: [], cases: [] });
   const cubeRef = useRef<HTMLDivElement>(null);
-  const coverRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
   const shadeRefs = useRef<Partial<Record<FaceId, HTMLDivElement | null>>>({});
 
   useEffect(() => {
@@ -87,11 +86,6 @@ export default function CubeView() {
       const facing = Math.max(0, axis === 'x' ? z * cos - x * sin : z * cos - y * sin);
       const shade = shadeRefs.current[face];
       if (shade) shade.style.opacity = String((1 - facing) * 0.42);
-      const cover = coverRefs.current[face];
-      if (!cover) continue;
-      // Only the front face shows what it holds: the others are plain sides until they turn towards the viewer.
-      cover.style.opacity = String(1 - Math.min(1, facing / 0.3));
-      cover.style.backgroundColor = y !== 0 || (axis === 'y' && x === 0) ? TOP_COLOR : SIDE_COLOR;
     }
   }, [size]);
 
@@ -141,7 +135,7 @@ export default function CubeView() {
   return (
     <PageTransition>
       <main className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[156px] pt-4 md:pb-6 md:pt-6">
-        <div style={{ width: size, marginRight: depth }}>
+        <div style={{ width: size }}>
           <header className="min-h-[48px] whitespace-nowrap">
             {!loading && intro.visible && (
               <>
@@ -151,8 +145,8 @@ export default function CubeView() {
             )}
           </header>
           {!phone && <div className="flex justify-center pt-2">{arrow('up')}</div>}
-          <div className="relative" style={{ marginTop: depth + (phone ? 14 : 10) }}>
-            {/* The viewpoint is above and to the right, so the front face stays flat and two more show their edge. */}
+          <div className="relative" style={{ marginTop: phone ? 14 : ARROW_GAP }}>
+            {/* Seen straight on: at rest only the front face shows, and the others appear while it turns. */}
             <div
               role="group"
               aria-roledescription="cube"
@@ -163,7 +157,7 @@ export default function CubeView() {
               style={{
                 '--size': `${size}px`, '--cell': `${cell}px`, '--gap': `${gap}px`,
                 width: size, height: size,
-                perspective: size * 3.2, perspectiveOrigin: '150% -50%',
+                perspective: size * 3.2, perspectiveOrigin: '50% 50%',
               } as CSSProperties}
             >
               <div ref={cubeRef} className="absolute inset-0 will-change-transform [transform-style:preserve-3d]">
@@ -191,17 +185,16 @@ export default function CubeView() {
                           : <ProjectFace face={face} projects={byFace[face]} />}
                       </div>
                       <div ref={node => { shadeRefs.current[face] = node; }} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black opacity-0" />
-                      <div ref={node => { coverRefs.current[face] = node; }} aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-0" />
                     </section>
                   );
                 })}
               </div>
             </div>
-            {!phone && arrow('left', 'absolute top-1/2 -translate-y-1/2', { left: -60 })}
-            {!phone && arrow('right', 'absolute top-1/2 -translate-y-1/2', { right: -depth - 60 })}
+            {!phone && arrow('left', 'absolute top-1/2 -translate-y-1/2', { right: size + ARROW_GAP })}
+            {!phone && arrow('right', 'absolute top-1/2 -translate-y-1/2', { left: size + ARROW_GAP })}
           </div>
           {/* Phones have no room beside the cube: the four arrows go in a row below. */}
-          <div className="flex justify-center gap-3 pt-4" style={phone ? { marginRight: -depth } : undefined}>
+          <div className="flex justify-center gap-3" style={{ marginTop: ARROW_GAP }}>
             {phone ? (['left', 'up', 'down', 'right'] as const).map(slot => arrow(slot)) : arrow('down')}
           </div>
           <p className="sr-only" aria-live="polite">{titleOf(slots.front)}</p>
