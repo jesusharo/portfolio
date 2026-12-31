@@ -9,7 +9,7 @@ interface FaceText { title: string; title_es: string; tagline: string; tagline_e
 export const PROJECT_FACES: ({ id: ProjectFaceId } & FaceText)[] = [
   { id: 'case_studies', title: 'Case Studies', title_es: 'Casos de estudio', tagline: 'How I solve problems.', tagline_es: 'Cómo resuelvo problemas.' },
   { id: 'products', title: 'Products', title_es: 'Productos', tagline: "Digital products I've helped build.", tagline_es: 'Productos digitales que he ayudado a construir.' },
-  { id: 'visual_work', title: 'Visual Work', title_es: 'Trabajo visual', tagline: 'Branding, interfaces and visual storytelling.', tagline_es: 'Branding, interfaces y narrativa visual.' },
+  { id: 'visual_work', title: 'UI Work', title_es: 'Trabajo de UI', tagline: 'Branding, interfaces and visual storytelling.', tagline_es: 'Branding, interfaces y narrativa visual.' },
   { id: 'lab', title: 'Lab', title_es: 'Lab', tagline: 'Ideas, experiments and personal projects.', tagline_es: 'Ideas, experimentos y proyectos personales.' },
 ];
 
