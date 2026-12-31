@@ -7,6 +7,7 @@ import { faceShape } from './faceShape';
 import TurnArrow from './TurnArrow';
 import { useCubeTurn } from './useCubeTurn';
 import { SLOTS, useSections } from './useSections';
+import { useWheelTurn } from './useWheelTurn';
 import { useCubeSize } from './useCubeSize';
 import { getProjects } from '../../lib/api';
 import { localized } from '../../lib/localizedContent';
@@ -35,6 +36,7 @@ export default function CubeView() {
   const { size, phone } = useCubeSize();
   const reduceMotion = useReducedMotion() ?? false;
   const [items, setItems] = useState<{ projects: LauncherProject[]; cases: LauncherProject[]; loaded: boolean }>({ projects: [], cases: [], loaded: false });
+  const mainRef = useRef<HTMLElement>(null);
   const cubeRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -91,6 +93,14 @@ export default function CubeView() {
     goTo(cubeRequest);
   }, [cubeRequest, goTo, requestCubeFace, setCubeFront, setLead]);
 
+  // Scrolling down goes through the faces in the order of their names, and stops at the last one.
+  // Scrolling sideways turns the cube to that side.
+  useWheelTurn(mainRef, scroll => {
+    if (scroll === 'left' || scroll === 'right') return turn(scroll);
+    const next = FACES[FACES.indexOf(cubeFront) + (scroll === 'next' ? 1 : -1)];
+    if (next) requestCubeFace(next);
+  });
+
   const slots = slotsFor(position);
   const slotOf = Object.fromEntries(Object.entries(slots).map(([slot, face]) => [face, slot])) as Record<FaceId, Slot>;
 
@@ -134,7 +144,7 @@ export default function CubeView() {
 
   return (
     <PageTransition>
-      <main className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[156px] pt-4 md:pb-6 md:pt-6">
+      <main ref={mainRef} className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[156px] pt-4 md:pb-6 md:pt-6">
         <div style={{ width: size }}>
           <header className="relative z-10 will-change-transform min-h-[48px] whitespace-nowrap">
             {!loading && intro.visible && (
