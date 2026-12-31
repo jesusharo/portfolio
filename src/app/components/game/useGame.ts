@@ -20,6 +20,8 @@ const tilt = ([x, y]: [number, number]): Matrix => multiply(rotation(1, y), rota
 type Drag =
   | { kind: 'press'; pointer: number; x: number; y: number; hit: Hit | null }
   | { kind: 'whole'; pointer: number; x: number; y: number }
+  /** Two or more fingers: from the middle of the first two, and the angle of the line between them. */
+  | { kind: 'fingers'; pointer: number; x: number; y: number; angle: number }
   | { kind: 'section'; pointer: number; x: number; y: number; direction: [number, number]; perPixel: number; sign: number; last: number; time: number; speed: number };
 
 interface Options {
@@ -288,6 +290,21 @@ export function useGame({ area, canvas, homeUnit, leaving, onLeft }: Options) {
       return [event.clientX - rect.left, event.clientY - rect.top];
     };
 
+    const fingers = new Map<number, [number, number]>();
+    /** Holds the whole cube with the fingers that are down: with two it also turns like a steering wheel. */
+    function holdWhole() {
+      const [[pointer, first], other] = [...fingers];
+      if (!other) {
+        state.current.drag = { kind: 'whole', pointer, x: first[0], y: first[1] };
+        return;
+      }
+      const second = other[1];
+      state.current.drag = {
+        kind: 'fingers', pointer, x: (first[0] + second[0]) / 2, y: (first[1] + second[1]) / 2,
+        angle: Math.atan2(second[1] - first[1], second[0] - first[0]),
+      };
+    }
+
     /** The section and the way it turns, from the piece and the first movement. */
     function startSection(pointer: number, hit: Hit, x: number, y: number, dx: number, dy: number): Drag {
       const s = state.current;
@@ -331,9 +348,20 @@ export function useGame({ area, canvas, homeUnit, leaving, onLeft }: Options) {
     const down = (event: PointerEvent) => {
       const s = state.current;
       if (!s.goal || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      const [x, y] = point(event);
+      if (event.pointerType === 'touch') {
+        fingers.set(event.pointerId, [x, y]);
+        if (fingers.size > 1) {
+          // The section that the first finger had started to turn goes to its nearest place.
+          if (s.drag?.kind === 'section') s.drag.speed = 0;
+          release();
+          s.spin = null;
+          try { element.setPointerCapture(event.pointerId); } catch { /* The finger is already gone. */ }
+          return holdWhole();
+        }
+      }
       if (s.drag && s.drag.pointer !== event.pointerId) return;
       if (s.drag) release();
-      const [x, y] = point(event);
       const free = !s.queue.length && s.intro >= 1 && s.win >= 1;
       s.drag = { kind: 'press', pointer: event.pointerId, x, y, hit: free ? hitAt(s.hits, x, y) : null };
       s.spin = null;
@@ -346,6 +374,18 @@ export function useGame({ area, canvas, homeUnit, leaving, onLeft }: Options) {
       if (!s.drag) {
         if (event.pointerType === 'mouse') element.style.cursor = 'grab';
         return;
+      }
+      if (fingers.has(event.pointerId)) fingers.set(event.pointerId, [x, y]);
+      if (s.drag.kind === 'fingers') {
+        const last = s.drag;
+        holdWhole();
+        const next = s.drag as Drag;
+        if (next.kind !== 'fingers') return;
+        const per = 1 / Math.max(60, s.unit * 1.6);
+        // The short way around when the angle goes past half a turn.
+        const twist = Math.atan2(Math.sin(next.angle - last.angle), Math.cos(next.angle - last.angle));
+        s.view = multiply(rotation(2, -twist), multiply(tilt([(next.y - last.y) * per, (next.x - last.x) * per]), s.view));
+        return wake();
       }
       if (s.drag.pointer !== event.pointerId) return;
       // The button was released where the page could not hear it.
@@ -373,7 +413,13 @@ export function useGame({ area, canvas, homeUnit, leaving, onLeft }: Options) {
       }
       wake();
     };
-    const up = (event: PointerEvent) => { if (state.current.drag?.pointer === event.pointerId) release(); };
+    const up = (event: PointerEvent) => {
+      const s = state.current;
+      const held = fingers.delete(event.pointerId);
+      // The fingers that stay keep holding the whole cube, so that lifting one never turns a section.
+      if (held && s.drag && s.drag.kind !== 'section' && fingers.size) return holdWhole();
+      if (s.drag?.pointer === event.pointerId) release();
+    };
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.buttons) return;
       event.preventDefault();
@@ -383,7 +429,10 @@ export function useGame({ area, canvas, homeUnit, leaving, onLeft }: Options) {
       s.view = multiply(tilt([event.deltaY * unit * -0.004, event.deltaX * unit * -0.004]), s.view);
       wake();
     };
-    const letGo = () => release();
+    const letGo = () => {
+      fingers.clear();
+      release();
+    };
     element.addEventListener('pointerdown', down);
     element.addEventListener('pointermove', move);
     element.addEventListener('pointerup', up);

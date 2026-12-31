@@ -28,6 +28,7 @@ export default function GameCube({ area, homeUnit, phone, margin, leaving, onLef
   const { t } = useLanguage();
   const canvas = useRef<HTMLCanvasElement>(null);
   const { game, ready, shuffling, shuffle, reset } = useGame({ area, canvas, homeUnit, leaving, onLeft });
+  const touch = window.matchMedia('(pointer: coarse)').matches;
   const { status, turns, time } = game;
   const result = `${clock(time)} · ${turns} ${t(turns === 1 ? 'gameTurn' : 'gameTurns')}`;
   const shown = `transition-opacity duration-300 motion-reduce:transition-none ${ready && !leaving ? '' : 'pointer-events-none opacity-0'}`;
@@ -41,7 +42,7 @@ export default function GameCube({ area, homeUnit, phone, margin, leaving, onLef
         style={phone ? { marginTop: margin + 44 + 12 } : { marginBottom: margin }}
       >
         {status === 'ready'
-          ? <p className="text-[#a3a3a3]">{t('gameHelp')}</p>
+          ? <p className="text-[#a3a3a3]">{t(touch ? 'gameHelpTouch' : 'gameHelp')}</p>
           : <p className="tabular-nums text-white/80">{status === 'solved' && <strong className="font-semibold text-white">{t('gameSolved')} </strong>}{result}</p>}
       </div>
       <div className={`absolute left-1/2 top-full z-10 flex -translate-x-1/2 gap-3 ${shown}`} style={{ marginTop: margin }}>
