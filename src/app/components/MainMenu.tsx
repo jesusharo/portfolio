@@ -112,7 +112,7 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
   if (isCube) {
     return (
       <>
-        <div className="fixed bottom-6 left-5 z-30 md:hidden">{languageBtn(false)}</div>
+        <div className="fixed bottom-6 left-5 z-30 rounded-full bg-[rgba(48,48,48,0.85)] backdrop-blur-md md:hidden">{languageBtn(false)}</div>
         <div className="fixed bottom-[24px] left-[34px] z-30 hidden md:block">{languageBtn(true)}</div>
       </>
     );
