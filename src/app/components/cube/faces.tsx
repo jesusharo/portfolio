@@ -55,18 +55,14 @@ function ProjectSticker({ project, onOpen }: { project: CubeProject; onOpen: (ti
 }
 
 export function ProjectFace({ face, projects }: { face: ProjectFaceId; projects: CubeProject[] }) {
-  const navigate = useNavigate();
-  const { growFrom } = useProjectZoom();
+  const { openFrom } = useProjectZoom();
   const { language } = useLanguage();
   const text = faceText(PROJECT_FACES.find(item => item.id === face)!, language);
   return (
     <>
       <FaceHeader face={face} {...text} />
       {projects.map(project => (
-        <ProjectSticker key={project.id} project={project} onOpen={tile => {
-          growFrom(tile, project.accent_color || project.background_color || '#1c1c1c');
-          navigate(project.path);
-        }} />
+        <ProjectSticker key={project.id} project={project} onOpen={tile => openFrom(tile, project.accent_color || project.background_color || '#1c1c1c', project.path)} />
       ))}
     </>
   );

@@ -7,7 +7,7 @@ import MainMenu from './MainMenu';
 import VersionSwitch from './VersionSwitch';
 import EditorDrawer from './editor/EditorDrawer';
 import { NetworkStateProvider, useNetworkState } from '../context/NetworkStateContext';
-import { ProjectZoomProvider } from '../context/ProjectZoomContext';
+import { ProjectZoomProvider, useProjectZoom } from '../context/ProjectZoomContext';
 import { triggerHaptic } from '../lib/haptics';
 import { getSiteSettings } from '../lib/api';
 import { applyFavicon } from '../lib/favicon';
@@ -28,6 +28,7 @@ function RootInner() {
     homeVersion, setHomeVersion,
   } = useNetworkState();
 
+  const { closeTo, covered } = useProjectZoom();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pendingEditMode = useRef(false);
   const lastHapticRef = useRef(0);
@@ -134,7 +135,7 @@ function RootInner() {
       <motion.div
         className="absolute inset-0"
         animate={{ backgroundColor: pageBackground ?? '#1c1c1c' }}
-        transition={{ duration: 0.4, ease: 'easeInOut' }}
+        transition={{ duration: covered ? 0 : 0.4, ease: 'easeInOut' }}
       />
 
       {/* Network visualization: version B and the game have a plain background */}
@@ -188,7 +189,7 @@ function RootInner() {
         {/* Close (X) — on project detail pages, and on every page of version B, which has no main menu */}
         {(isDetailRoute || (homeVersion === 'b' && !isReviewRoute && location.pathname !== '/' && location.pathname !== '/game')) && (
           <motion.button
-            onClick={() => navigate('/')}
+            onClick={() => (isDetailRoute ? closeTo('/') : navigate('/'))}
             className={iconBtn}
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}

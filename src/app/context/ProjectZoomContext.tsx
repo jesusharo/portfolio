@@ -1,26 +1,31 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { preloadProjects } from '../lib/api';
 import { useNetworkState } from './NetworkStateContext';
 
 const GROW_MS = 620;
 const EASING = 'cubic-bezier(0.65, 0, 0.2, 1)';
 const COVER_MS = 200;
 const REVEAL_MS = 320;
-/** Time for the page behind to finish fading in before it is uncovered. */
-const SETTLE_MS = 260;
+/** Time for the project page to be drawn before it is uncovered. */
+const SETTLE_MS = 60;
 /** Never leave the screen covered if the page behind does not load. */
 const GIVE_UP_MS = 4000;
 
 interface ProjectZoom {
-  /** Grows a project's square until it covers the screen. The caller navigates to the project. */
-  growFrom: (tile: HTMLElement, pageColor: string) => void;
+  /** Grows a project's square until it covers the screen, with the cube still behind, and then opens the project. */
+  openFrom: (tile: HTMLElement, pageColor: string, path: string) => void;
+  /** Covers the project page and then goes to the home, where the screen shrinks into the square. */
+  closeTo: (path: string) => void;
+  /** The screen is covered, or being uncovered, so the page behind has no need to fade in. */
+  covered: boolean;
   /** Path of the project that was just closed, while the screen waits to shrink back into its square. */
   closing: string | null;
   /** Shrinks the screen into the square, or just uncovers the page when there is none. */
   shrinkTo: (tile: HTMLElement | null) => void;
 }
 
-const ProjectZoomContext = createContext<ProjectZoom>({ growFrom: () => {}, closing: null, shrinkTo: () => {} });
+const ProjectZoomContext = createContext<ProjectZoom>({ openFrom: () => {}, closeTo: () => {}, covered: false, closing: null, shrinkTo: () => {} });
 
 const isProject = (path: string) => /^\/(projects|cases)\/.+/.test(path);
 const isHome = (path: string) => /^\/(projects|cases)?\/?$/.test(path);
@@ -64,6 +69,7 @@ function copyContent(tile: HTMLElement, rect: DOMRect) {
 
 export function ProjectZoomProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { homeVersion, pageBackground, cubeRequest } = useNetworkState();
   const overlayRef = useRef<HTMLDivElement>(null);
   const animations = useRef<Animation[]>([]);
@@ -72,12 +78,15 @@ export function ProjectZoomProvider({ children }: { children: ReactNode }) {
   // The screen is covered and waits for the project page to appear behind.
   const [covered, setCovered] = useState(false);
   const pageColor = useRef('#1c1c1c');
+  // The project page is being covered before leaving it.
+  const leaving = useRef(false);
 
   const reset = useCallback(() => {
     animations.current.forEach(animation => animation.cancel());
     animations.current = [];
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    leaving.current = false;
     setCovered(false);
     setClosing(null);
   }, []);
@@ -104,18 +113,35 @@ export function ProjectZoomProvider({ children }: { children: ReactNode }) {
     if (overlayRef.current) play(overlayRef.current, [{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, easing: 'ease-out' }, hide);
   }, [hide, play]);
 
-  const growFrom = useCallback((tile: HTMLElement, color: string) => {
+  const openFrom = useCallback((tile: HTMLElement, color: string, path: string) => {
     const overlay = overlayRef.current;
-    if (!overlay || prefersReducedMotion()) return;
+    if (!overlay || prefersReducedMotion()) return navigate(path);
+    preloadProjects(path.startsWith('/cases') ? 'case_study' : 'ui_project');
     hide();
     const frames = zoomFrames(tile, color);
     const content = copyContent(tile, frames.rect);
     overlay.replaceChildren(content);
     overlay.style.display = 'block';
-    play(overlay, frames.screen, { duration: GROW_MS, easing: EASING }, () => setCovered(true));
+    play(overlay, frames.screen, { duration: GROW_MS, easing: EASING }, () => {
+      setCovered(true);
+      navigate(path);
+      later(uncover, GIVE_UP_MS);
+    });
     play(content, frames.content, { duration: GROW_MS, easing: EASING });
-    later(uncover, GIVE_UP_MS);
-  }, [hide, later, play, uncover]);
+  }, [hide, later, navigate, play, uncover]);
+
+  const closeTo = useCallback((path: string) => {
+    const overlay = overlayRef.current;
+    if (!overlay || homeVersion !== 'b' || !isHome(path) || prefersReducedMotion()) return navigate(path);
+    if (leaving.current) return;
+    hide();
+    leaving.current = true;
+    preloadProjects('ui_project');
+    preloadProjects('case_study');
+    overlay.style.display = 'block';
+    overlay.style.backgroundColor = pageColor.current;
+    play(overlay, [{ opacity: 0 }, { opacity: 1 }], { duration: COVER_MS, easing: 'ease-out' }, () => navigate(path));
+  }, [hide, homeVersion, navigate, play]);
 
   // The project page sets its background once its content is there.
   useEffect(() => {
@@ -125,22 +151,28 @@ export function ProjectZoomProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [covered, pageBackground, uncover]);
 
-  // Leaving a project for the cube, whichever way: close button, Escape or the browser's back button.
+  // Leaving a project for the cube, whichever way: `closeTo`, or the browser's back button, which gives no time to cover the page first.
   const previousPath = useRef(pathname);
   useLayoutEffect(() => {
     const from = previousPath.current;
     previousPath.current = pathname;
-    if (from === pathname || !isProject(from)) return;
+    if (from === pathname) return;
+    if (!isProject(from)) {
+      // Went somewhere else while a square was growing.
+      if (!isProject(pathname) && !closing) hide();
+      return;
+    }
     const overlay = overlayRef.current;
     // A menu button turns the cube at the same time, so there is no still square to shrink into.
     if (!overlay || !isHome(pathname) || homeVersion !== 'b' || cubeRequest || prefersReducedMotion()) {
       if (!isProject(pathname)) hide();
       return;
     }
-    hide();
-    overlay.style.display = 'block';
-    overlay.style.backgroundColor = pageColor.current;
-    play(overlay, [{ opacity: 0 }, { opacity: 1 }], { duration: COVER_MS, easing: 'ease-out' });
+    if (!leaving.current) {
+      hide();
+      overlay.style.display = 'block';
+      overlay.style.backgroundColor = pageColor.current;
+    }
     setClosing(from);
     later(uncover, GIVE_UP_MS);
   }, [pathname]);
@@ -160,7 +192,7 @@ export function ProjectZoomProvider({ children }: { children: ReactNode }) {
     play(content, frames.content, { duration: GROW_MS, easing: EASING, direction: 'reverse' });
   }, [hide, play, reset, uncover]);
 
-  const value = useMemo(() => ({ growFrom, closing, shrinkTo }), [growFrom, closing, shrinkTo]);
+  const value = useMemo(() => ({ openFrom, closeTo, covered, closing, shrinkTo }), [openFrom, closeTo, covered, closing, shrinkTo]);
 
   return (
     <ProjectZoomContext.Provider value={value}>
