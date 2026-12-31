@@ -7,6 +7,7 @@ import ProjectDetailProjects from "./components/ProjectDetailProjects";
 import ProjectDetailCases from "./components/ProjectDetailCases";
 import ContactView from "./components/ContactView";
 import AboutView from "./components/AboutView";
+import GameView from "./components/game/GameView";
 import NotFound from "./components/NotFound";
 import ProjectReview from "./components/ProjectReview";
 
@@ -28,6 +29,7 @@ export const router = createBrowserRouter([
       { path: "review/:token", Component: ProjectReview },
       { path: "contact", Component: ContactView },
       { path: "about", Component: AboutView },
+      { path: "game", Component: GameView },
       { path: "login-editor", Component: () => null },
       { path: "*", Component: NotFound },
     ],

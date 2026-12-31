@@ -132,8 +132,8 @@ function RootInner() {
         transition={{ duration: 0.4, ease: 'easeInOut' }}
       />
 
-      {/* Network visualization: version B has a plain background */}
-      {homeVersion === 'a' && (
+      {/* Network visualization: version B and the game have a plain background */}
+      {homeVersion === 'a' && location.pathname !== '/game' && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <NetworkVisualization />
         </div>

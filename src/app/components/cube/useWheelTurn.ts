@@ -20,7 +20,7 @@ function scrollsInside(target: EventTarget | null, root: HTMLElement, dx: number
 }
 
 /** One scroll is one turn in the same direction, however long the trackpad keeps sliding. */
-export function useWheelTurn(area: RefObject<HTMLElement>, onTurn: (slot: Turn) => void) {
+export function useWheelTurn(area: RefObject<HTMLElement | null>, onTurn: (slot: Turn) => void) {
   const callback = useRef(onTurn);
   callback.current = onTurn;
 

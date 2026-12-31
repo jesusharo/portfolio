@@ -1,4 +1,4 @@
-import { LayoutGrid, Mail, Sparkles } from 'lucide-react';
+import { Gamepad2, LayoutGrid, Mail, Sparkles } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router';
 import type { SVGProps } from 'react';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
@@ -46,6 +46,7 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
     { id: 'agent',    label: t('agent'),        icon: Sparkles,    path: '/agent' },
     { id: 'about',    label: t('about'),     icon: AboutMeIcon, path: '/about' },
     { id: 'contact',  label: t('contact'),      icon: Mail,        path: '/contact' },
+    { id: 'game',     label: t('game'),         icon: Gamepad2,    path: '/game' },
   ].filter(link =>
     link.id !== 'agent' || (agent_visible && !loading)
   );

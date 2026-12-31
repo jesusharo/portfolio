@@ -27,8 +27,8 @@ interface Layer { element: HTMLElement; faces: { shade: HTMLElement | null; norm
 interface Options {
   faces: FaceId[];
   /** The live faces, in the same order. They hide while copies of them turn in sections. */
-  cube: RefObject<HTMLElement>;
-  stage: RefObject<HTMLElement>;
+  cube: RefObject<HTMLElement | null>;
+  stage: RefObject<HTMLElement | null>;
   size: number;
   cell: number;
   gap: number;
