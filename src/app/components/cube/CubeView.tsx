@@ -93,13 +93,7 @@ export default function CubeView() {
     goTo(cubeRequest);
   }, [cubeRequest, goTo, requestCubeFace, setCubeFront, setLead]);
 
-  // Scrolling down goes through the faces in the order of their names, and stops at the last one.
-  // Scrolling sideways turns the cube to that side.
-  useWheelTurn(mainRef, scroll => {
-    if (scroll === 'left' || scroll === 'right') return turn(scroll);
-    const next = FACES[FACES.indexOf(cubeFront) + (scroll === 'next' ? 1 : -1)];
-    if (next) requestCubeFace(next);
-  });
+  useWheelTurn(mainRef, turn);
 
   const slots = slotsFor(position);
   const slotOf = Object.fromEntries(Object.entries(slots).map(([slot, face]) => [face, slot])) as Record<FaceId, Slot>;

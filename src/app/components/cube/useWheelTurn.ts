@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import type { Turn } from '../../lib/cubeFaces';
 
 /** Distance (px) that counts as a scroll and not as a finger resting on the trackpad. */
 const START = 24;
@@ -7,8 +8,6 @@ const LOCK = 650;
 const PAUSE = 140;
 /** Smallest step (px) of a mouse wheel. Trackpads slide in smaller and smaller steps after the fingers leave. */
 const NOTCH = 90;
-
-export type Scroll = 'next' | 'previous' | 'left' | 'right';
 
 /** Whether something under the pointer, like a long message, still has text to scroll that way. */
 function scrollsInside(target: EventTarget | null, root: HTMLElement, dx: number, dy: number) {
@@ -20,10 +19,10 @@ function scrollsInside(target: EventTarget | null, root: HTMLElement, dx: number
   return false;
 }
 
-/** One scroll is one step, however long the trackpad keeps sliding. */
-export function useWheelTurn(area: RefObject<HTMLElement>, onScroll: (scroll: Scroll) => void) {
-  const callback = useRef(onScroll);
-  callback.current = onScroll;
+/** One scroll is one turn in the same direction, however long the trackpad keeps sliding. */
+export function useWheelTurn(area: RefObject<HTMLElement>, onTurn: (slot: Turn) => void) {
+  const callback = useRef(onTurn);
+  callback.current = onTurn;
 
   useEffect(() => {
     const root = area.current;
@@ -54,9 +53,9 @@ export function useWheelTurn(area: RefObject<HTMLElement>, onScroll: (scroll: Sc
       x += dx;
       y += dy;
       if (Math.max(Math.abs(x), Math.abs(y)) < START) return;
-      const scroll: Scroll = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'next' : 'previous');
+      const slot: Turn = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up');
       [x, y, weakest, turned, locked] = [0, 0, strength, now, true];
-      callback.current(scroll);
+      callback.current(slot);
     }
     root.addEventListener('wheel', onWheel, { passive: false });
     return () => root.removeEventListener('wheel', onWheel);
