@@ -55,6 +55,36 @@ export const apply = (m: Matrix, v: Vec): Vec => [
 export const multiply = (a: Matrix, b: Matrix): Matrix =>
   Array.from({ length: 9 }, (_, i) => a[i - (i % 3)] * b[i % 3] + a[i - (i % 3) + 1] * b[(i % 3) + 3] + a[i - (i % 3) + 2] * b[(i % 3) + 6]);
 
+export const transpose = (m: Matrix): Matrix => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+
+/** The way of facing the viewer straight on that is closest to a rotation. */
+export function nearestFacing(m: Matrix): Matrix {
+  let best: Matrix = rotation(0, 0);
+  let closest = -Infinity;
+  for (let i = 0; i < 64; i += 1) {
+    const facing = multiply(rotation(0, (i & 3) * Math.PI / 2), multiply(rotation(1, ((i >> 2) & 3) * Math.PI / 2), rotation(2, (i >> 4) * Math.PI / 2)));
+    const likeness = facing.reduce((sum, value, index) => sum + value * m[index], 0);
+    if (likeness > closest + 1e-6) [best, closest] = [facing.map(Math.round), likeness];
+  }
+  return best;
+}
+
+/** Part of the way between two rotations, straight from one to the other. */
+export function between(from: Matrix, to: Matrix, part: number): Matrix {
+  const d = multiply(transpose(from), to);
+  const angle = Math.acos(Math.max(-1, Math.min(1, (d[0] + d[4] + d[8] - 1) / 2)));
+  if (angle < 1e-4) return to;
+  const size = 2 * Math.sin(angle);
+  const [x, y, z] = [(d[7] - d[5]) / size, (d[2] - d[6]) / size, (d[3] - d[1]) / size];
+  const [c, s] = [Math.cos(angle * part), Math.sin(angle * part)];
+  const k = 1 - c;
+  return multiply(from, [
+    c + x * x * k, x * y * k - z * s, x * z * k + y * s,
+    y * x * k + z * s, c + y * y * k, y * z * k - x * s,
+    z * x * k - y * s, z * y * k + x * s, c + z * z * k,
+  ]);
+}
+
 export function turnPieces(pieces: Piece[], { axis, layer, quarters }: Move): Piece[] {
   const matrix = rotation(axis, (quarters * Math.PI) / 2);
   const turn = (v: Vec) => apply(matrix, v).map(value => Math.round(value) || 0) as Vec;

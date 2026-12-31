@@ -229,5 +229,8 @@ export function useSections(options: Options) {
     return !m.layers.length || m.sections.every(section => Math.abs(section.angle - m.angle) < 1.5 && Math.abs(section.speed) < 40);
   }, []);
 
-  return { follow, land, setLead, aligned };
+  /** Whether the live faces are on screen, without anything turning. */
+  const idle = useCallback(() => !motion.current.layers.length, []);
+
+  return { follow, land, setLead, aligned, idle };
 }

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { drawCube, hitAt, project, type Hit, type View } from './drawCube';
-import { apply, isSolved, loadGame, multiply, newGame, rotation, saveGame, shuffleMoves, turnPieces, type Game, type Matrix, type Move, type Vec } from '../../lib/rubik';
+import { apply, between, isSolved, loadGame, multiply, nearestFacing, newGame, rotation, saveGame, shuffleMoves, turnPieces, type Game, type Matrix, type Move, type Vec } from '../../lib/rubik';
 
 const QUARTER = Math.PI / 2;
 const DRAG_START = 6;
 /** Speed (radians per ms) that finishes a turn that was let go early. */
 const FLICK = 0.003;
 const SHUFFLE_MS = 105;
-const INTRO_MS = 1100;
+const INTRO_MS = 1050;
 const WIN_MS = 1500;
 /** Three faces to the viewer. */
 const START: Matrix = multiply(rotation(0, 0.5), rotation(1, -0.66));
@@ -25,26 +25,30 @@ type Drag =
 interface Options {
   area: RefObject<HTMLElement | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
-  /** Box in which the cube fits. */
-  box: RefObject<HTMLElement | null>;
-  /** Side of the project cube, from which this one grows. */
-  homeSize: number;
+  /** Distance between two pieces of the project cube, from which this one starts. */
+  homeUnit: number;
+  leaving: boolean;
+  onLeft: () => void;
 }
 
 /** The color cube: its state, its movement and everything that turns it. */
-export function useGame({ area, canvas, box, homeSize }: Options) {
+export function useGame({ area, canvas, homeUnit, leaving, onLeft }: Options) {
   const reduceMotion = useReducedMotion() ?? false;
   const reduced = useRef(reduceMotion);
   reduced.current = reduceMotion;
   const [game, setGame] = useState<Game>(loadGame);
+  const [ready, setReady] = useState(reduceMotion);
+  const left = useRef(onLeft);
+  left.current = onLeft;
   const [shuffling, setShuffling] = useState(false);
   const state = useRef({
-    game, view: START, unit: 0, homeUnit: homeSize / 3, x: 0, y: 0, hits: [] as Hit[],
+    game, view: START, unit: 0, homeUnit, x: 0, y: 0, hits: [] as Hit[],
     turning: null as null | { axis: Move['axis']; layer: Move['layer']; angle: number; speed: number; held: boolean },
     // Rotation of the whole cube that the keys still have to finish.
     spin: null as null | { axis: number; left: number },
-    queue: [] as Move[], step: 0, // It waits a moment, until the page has faded in.
-    intro: reduceMotion ? 1 : -0.35, win: 1, frame: 0, time: 0, drag: null as Drag | null,
+    queue: [] as Move[], step: 0,
+    // From the project cube, at 0, to the game, at 1. It waits a moment while one takes the place of the other.
+    intro: reduceMotion ? 1 : -0.15, goal: 1, facing: rotation(0, 0), win: 1, frame: 0, time: 0, drag: null as Drag | null,
   });
 
   const update = useCallback((next: Game) => {
@@ -61,9 +65,13 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
       const elapsed = Math.min(50, now - s.time);
       s.time = now;
       let moving = false;
-      if (s.intro < 1) {
-        s.intro = Math.min(1, s.intro + elapsed / INTRO_MS);
+      if (s.intro !== s.goal) {
+        s.intro = s.goal ? Math.min(1, s.intro + elapsed / INTRO_MS) : Math.max(0, s.intro - elapsed / INTRO_MS);
         moving = true;
+        if (s.intro === s.goal) {
+          if (s.goal) setReady(true);
+          else left.current();
+        }
       }
       if (s.win < 1) {
         s.win = Math.min(1, s.win + elapsed / WIN_MS);
@@ -115,19 +123,18 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
       context.clearRect(0, 0, element.clientWidth, element.clientHeight);
       const intro = ease(Math.max(0, s.intro));
       const winning = Math.sin(Math.PI * s.win);
-      const view: View = { matrix: s.view, x: s.x, y: s.y - winning * s.unit * 0.35, unit: s.homeUnit + (s.unit - s.homeUnit) * intro };
+      const view: View = { matrix: s.view, x: s.x, y: s.y - (winning * 0.35 + 0.3 * intro) * s.unit, unit: s.homeUnit + (s.unit - s.homeUnit) * intro };
       if (s.intro < 1) {
-        // From the front of the project cube to the three faces.
-        view.matrix = multiply(multiply(rotation(0, 0.5 * intro), rotation(1, -0.66 * intro)), multiply(transpose(START), s.view));
+        view.matrix = between(s.facing, s.view, intro);
       }
       if (s.win < 1) view.matrix = multiply(s.view, rotation(1, ease(s.win) * Math.PI * 2));
       // The shadow on the floor, as wide as the cube looks from the front. The cube floats over it.
       const reach = Math.max(...[-1.5, 1.5].flatMap(cx => [-1.5, 1.5].flatMap(cy => [-1.5, 1.5].map(cz => project(view, [cx, cy, cz])[0] - view.x))));
-      const floor = s.y + view.unit * (1.8 + 0.85 * intro);
+      const floor = s.y + view.unit * (1.8 + 0.55 * intro);
       const lift = s.win < 1 ? winning : 0;
       for (const [width, height, strength] of [[1.25, 0.46, 0.55], [0.8, 0.2, 0.6]]) {
         const shadow = context.createRadialGradient(0, 0, 0, 0, 0, 1);
-        const dark = strength * (1 - lift * 0.35);
+        const dark = strength * intro * (1 - lift * 0.35);
         shadow.addColorStop(0, `rgba(0,0,0,${dark})`);
         shadow.addColorStop(0.45, `rgba(0,0,0,${dark * 0.62})`);
         shadow.addColorStop(0.75, `rgba(0,0,0,${dark * 0.2})`);
@@ -213,19 +220,23 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
   useEffect(() => {
     const root = area.current;
     const element = canvas.current;
-    const frame = box.current;
+    // The box of the project cube.
+    const frame = element?.parentElement;
     if (!root || !element || !frame) return;
     const measure = () => {
       const s = state.current;
       const outer = root.getBoundingClientRect();
       const inner = frame.getBoundingClientRect();
       const ratio = Math.min(2, window.devicePixelRatio || 1);
+      Object.assign(element.style, {
+        left: `${outer.left - inner.left}px`, top: `${outer.top - inner.top}px`, width: `${outer.width}px`, height: `${outer.height}px`,
+      });
       element.width = Math.round(outer.width * ratio);
       element.height = Math.round(outer.height * ratio);
       s.x = inner.left - outer.left + inner.width / 2;
       // Turned any way, a cube reaches up to 1.73 times its half side. Below it goes the shadow.
       s.unit = Math.min(inner.width / 4.75, inner.height / 5.5, 128);
-      s.y = inner.top - outer.top + inner.height / 2 - s.unit * 0.3;
+      s.y = inner.top - outer.top + inner.height / 2;
       wake();
     };
     const observer = new ResizeObserver(measure);
@@ -240,7 +251,33 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
       // Leaving in the middle of a shuffle keeps the cube that it was going to give.
       if (s.queue.length) saveGame({ ...s.game, pieces: s.queue.reduce(turnPieces, s.game.pieces) });
     };
-  }, [area, box, canvas, wake]);
+  }, [area, canvas, wake]);
+
+  useEffect(() => {
+    state.current.homeUnit = homeUnit;
+    wake();
+  }, [homeUnit, wake]);
+
+  // Leaving: whatever was moving ends, and the cube turns its nearest face to the front while it loses the colors.
+  useEffect(() => {
+    const s = state.current;
+    if (leaving === !s.goal) return;
+    s.goal = leaving ? 0 : 1;
+    if (leaving) {
+      setReady(false);
+      if (s.queue.length) {
+        update({ ...s.game, pieces: s.queue.reduce(turnPieces, s.game.pieces) });
+        s.queue = [];
+        setShuffling(false);
+      }
+      if (s.win < 1) s.win = 1;
+      if (s.spin) s.view = multiply(rotation(s.spin.axis, s.spin.left), s.view);
+      s.drag = s.turning = s.spin = null;
+      if (s.intro === 1) s.facing = nearestFacing(s.view);
+      if (reduced.current) return left.current();
+    }
+    wake();
+  }, [leaving, update, wake]);
 
   // Pointer: a piece turns its section, anywhere else turns the whole cube.
   useEffect(() => {
@@ -293,7 +330,7 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
 
     const down = (event: PointerEvent) => {
       const s = state.current;
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (!s.goal || (event.pointerType === 'mouse' && event.button !== 0)) return;
       if (s.drag && s.drag.pointer !== event.pointerId) return;
       if (s.drag) release();
       const [x, y] = point(event);
@@ -340,6 +377,7 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.buttons) return;
       event.preventDefault();
+      if (state.current.intro < 1) return;
       const unit = event.deltaMode === 1 ? 33 : 1;
       const s = state.current;
       s.view = multiply(tilt([event.deltaY * unit * -0.004, event.deltaX * unit * -0.004]), s.view);
@@ -371,7 +409,7 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
       const s = state.current;
       const focused = event.target instanceof HTMLElement ? event.target : null;
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || focused?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (s.drag || s.intro < 1 || s.win < 1) return;
+      if (s.drag || s.intro < 1 || !s.goal || s.win < 1) return;
       const arrow = ARROWS[event.key];
       if (arrow) {
         event.preventDefault();
@@ -399,7 +437,5 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [commit, wake]);
 
-  return { game, shuffling, shuffle, reset };
+  return { game, ready, shuffling, shuffle, reset };
 }
-
-const transpose = (m: Matrix): Matrix => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];

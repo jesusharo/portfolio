@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useReducedMotion } from 'motion/react';
+import { useLocation, useNavigate } from 'react-router';
 import PageTransition from '../PageTransition';
 import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
-import FaceTabs from './FaceTabs';
+import FaceTabs, { type TabId } from './FaceTabs';
+import GameCube from '../game/GameCube';
 import { faceShape } from './faceShape';
 import TurnArrow from './TurnArrow';
 import { useCubeTurn } from './useCubeTurn';
@@ -24,6 +26,10 @@ const FACES: FaceId[] = [...PROJECT_FACES.map(face => face.id), 'about', 'contac
 const ARROW_GAP = 16;
 
 const KEYS: Record<string, Turn> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+/** Time (ms) in which a face loses its content, and in which one cube takes the place of the other. */
+const BLANK_MS = 280;
+const SWAP_MS = 160;
 
 /** The cube keeps its position while the visitor opens a project and comes back. */
 let lastPosition: CubePosition = { side: 0, pole: null };
@@ -72,14 +78,75 @@ export default function CubeView() {
     () => ['#1c1c1c', '#000'].map(fill => faceShape({ size, cell, gap, columns, fill })),
     [size, cell, gap, columns],
   );
-  const { follow, land, setLead, aligned } = useSections({
+  const { follow, land, setLead, aligned, idle } = useSections({
     faces: FACES, cube: cubeRef, stage: stageRef, size, cell, gap, count: columns, rigid: reduceMotion,
   });
   const onSettle = useCallback((position: CubePosition) => { lastPosition = position; }, []);
   const onRest = useCallback((position: CubePosition) => setCubeFront(slotsFor(position).front), [setCubeFront]);
   const { position, turn: turnCube, goTo, jumpTo, handlers } = useCubeTurn({ initial: lastPosition, size, onFrame: follow, onSettle, onRest, onLand: land, aligned });
 
+  // The game: the front face loses its content and becomes the color cube, which does the reverse when it ends.
+  const playing = useLocation().pathname === '/game';
+  const navigate = useNavigate();
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const [blank, setBlank] = useState(playing);
+  // Whether the color cube exists, and whether it has taken the place of this one.
+  const [gameOn, setGameOn] = useState(false);
+  const [covered, setCovered] = useState(false);
+  /** Face to show after the game. */
+  const nextFace = useRef<FaceId | null>(null);
+
+  const showFaces = useCallback(() => {
+    const face = nextFace.current;
+    nextFace.current = null;
+    if (face === 'about' || face === 'contact') jumpTo({ side: lastPosition.side, pole: face });
+    else if (face) jumpTo({ side: PROJECT_FACES.findIndex(item => item.id === face), pole: null });
+    setBlank(false);
+  }, [jumpTo]);
+
+  useEffect(() => {
+    // Once the color cube exists, `leaving` turns it one way or the other.
+    if (gameOn) return;
+    if (!playing) return showFaces();
+    setBlank(true);
+    let timer = 0;
+    const start = () => {
+      // A turn that was under way ends first.
+      if (!idle()) timer = window.setTimeout(start, 30);
+      else timer = window.setTimeout(() => { setGameOn(true); setCovered(true); }, reduceMotion ? 0 : BLANK_MS);
+    };
+    start();
+    return () => window.clearTimeout(timer);
+  }, [playing, gameOn, idle, reduceMotion, showFaces]);
+
+  const swap = useRef(0);
+  useEffect(() => () => window.clearTimeout(swap.current), []);
+  const onLeft = useCallback(() => {
+    setCovered(false);
+    swap.current = window.setTimeout(() => {
+      if (playingRef.current) setCovered(true);
+      else setGameOn(false);
+    }, SWAP_MS);
+  }, []);
+
+  function openTab(tab: TabId) {
+    if (tab === 'game') {
+      if (!playing) navigate('/game');
+    } else if (playing || gameOn) {
+      nextFace.current = tab;
+      setCubeFront(tab);
+      if (playing) navigate('/');
+    } else {
+      requestCubeFace(tab);
+    }
+  }
+
+  // During the game, and while it comes and goes, this cube stays still.
+  const still = useRef(false);
+  still.current = playing || gameOn;
   const turn = useCallback((slot: Turn) => {
+    if (still.current) return;
     setLead({ x: 0, y: 0 });
     turnCube(slot);
   }, [setLead, turnCube]);
@@ -119,6 +186,7 @@ export default function CubeView() {
       const field = focused?.closest<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
       // An empty contact field has no text to move through, so it does not hold the cube.
       if (field && (!inCube || field.value)) return;
+      if (still.current) return;
       event.preventDefault();
       // The face that had the focus turns away, so the cube takes it.
       if (inCube) cubeRef.current?.parentElement?.focus({ preventScroll: true });
@@ -134,11 +202,12 @@ export default function CubeView() {
   const arrow = (slot: Turn, className?: string, style?: CSSProperties) => (
     <TurnArrow key={slot} slot={slot} label={`${t('turnTo')} ${titleOf(slots[slot])}`} onTurn={turn} className={className} style={style} />
   );
+  const arrows = playing || gameOn ? 'invisible' : '';
   const role = localized(intro, 'role', language);
 
   return (
     <PageTransition>
-      <main ref={mainRef} className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[156px] pt-4 md:pb-6 md:pt-6">
+      <main ref={mainRef} className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden pb-[124px] pt-4 md:pb-6 md:pt-6">
         <div style={{ width: size }}>
           <header className="relative z-10 will-change-transform min-h-[48px] whitespace-nowrap">
             {!loading && intro.visible && (
@@ -150,18 +219,19 @@ export default function CubeView() {
           </header>
           <FaceTabs
             label={t('cubeFaces')}
-            faces={FACES.map(face => ({ id: face, title: face === 'about' ? t('aboutFace') : titleOf(face) }))}
-            current={cubeFront}
-            onSelect={requestCubeFace}
+            faces={[...FACES.map(face => ({ id: face, title: face === 'about' ? t('aboutFace') : titleOf(face) })), { id: 'game' as const, title: t('game') }]}
+            current={playing ? 'game' : cubeFront}
+            onSelect={openTab}
           />
-          {!phone && <div className="relative z-10 flex justify-center pt-2 will-change-transform">{arrow('up')}</div>}
+          {!phone && <div className={`relative z-10 flex justify-center pt-2 will-change-transform ${arrows}`}>{arrow('up')}</div>}
           <div className="relative" style={{ marginTop: phone ? 8 : ARROW_GAP }}>
             {/* Seen straight on: at rest only the front face shows, and the others appear while it turns. */}
             <div
               role="group"
               aria-roledescription="cube"
               aria-label={t('cube')}
-              tabIndex={0}
+              tabIndex={gameOn ? -1 : 0}
+              aria-hidden={gameOn || undefined}
               {...handlers}
               onPointerDown={event => {
                 // The section under the pointer leads the drag: its row or its column, depending on the direction.
@@ -176,6 +246,7 @@ export default function CubeView() {
                 // Concentric with the corners of the stickers.
                 '--corner': 'calc(var(--cell) * 0.09 + var(--gap))',
                 width: size, height: size,
+                opacity: covered ? 0 : 1, transition: `opacity ${SWAP_MS}ms ${covered ? 60 : 0}ms`, pointerEvents: playing || gameOn ? 'none' : undefined,
                 perspective: size * 3.2, perspectiveOrigin: '50% 50%',
                 // A filter and not a box shadow, so that it follows the outline of the sections while they turn.
                 filter: `drop-shadow(0 ${size * 0.012}px ${size * 0.012}px rgb(0 0 0 / 0.35)) drop-shadow(0 ${size * 0.045}px ${size * 0.05}px rgb(0 0 0 / 0.5))`,
@@ -200,7 +271,7 @@ export default function CubeView() {
                       <div aria-hidden="true" className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
                         {Array.from({ length: columns * columns }, (_, index) => <span key={index} className="rounded-[calc(var(--cell)*0.09)] bg-[#2b2b2b]" />)}
                       </div>
-                      <div className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
+                      <div className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={{ ...grid, opacity: blank ? 0 : 1, transition: reduceMotion ? undefined : `opacity ${BLANK_MS}ms` }}>
                         {face === 'about' ? <AboutFace intro={intro} />
                           : face === 'contact' ? <ContactFace />
                           : <ProjectFace face={face} projects={byFace[face]} />}
@@ -213,12 +284,15 @@ export default function CubeView() {
               </div>
               <div ref={stageRef} aria-hidden="true" {...{ inert: '' } as object} className="pointer-events-none invisible absolute inset-0 [transform-style:preserve-3d]" />
             </div>
+            {gameOn && (
+              <GameCube area={mainRef} homeUnit={(size - gap) / 3} phone={phone} margin={ARROW_GAP} leaving={!playing} onLeft={onLeft} />
+            )}
             {/* In their own layer, or the cube covers them while it moves. */}
-            {!phone && arrow('left', 'absolute top-1/2 z-10 -translate-y-1/2 will-change-transform', { right: size + ARROW_GAP })}
-            {!phone && arrow('right', 'absolute top-1/2 z-10 -translate-y-1/2 will-change-transform', { left: size + ARROW_GAP })}
+            {!phone && arrow('left', `absolute top-1/2 z-10 -translate-y-1/2 will-change-transform ${arrows}`, { right: size + ARROW_GAP })}
+            {!phone && arrow('right', `absolute top-1/2 z-10 -translate-y-1/2 will-change-transform ${arrows}`, { left: size + ARROW_GAP })}
           </div>
           {/* Phones have no room beside the cube: the four arrows go in a row below. */}
-          <div className="relative z-10 flex justify-center gap-3 will-change-transform" style={{ marginTop: ARROW_GAP }}>
+          <div className={`relative z-10 flex justify-center gap-3 will-change-transform ${arrows}`} style={{ marginTop: ARROW_GAP }}>
             {phone ? (['left', 'up', 'down', 'right'] as const).map(slot => arrow(slot)) : arrow('down')}
           </div>
           <p className="sr-only" aria-live="polite">{titleOf(slots.front)}</p>

@@ -25,7 +25,7 @@ function RootInner() {
     editorMode, setEditorMode,
     editorAuthed,
     requestSave,
-    homeVersion,
+    homeVersion, setHomeVersion,
   } = useNetworkState();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -50,6 +50,11 @@ function RootInner() {
 
   const isDetailRoute = /^\/(projects|cases)\/.+/.test(location.pathname);
   const isReviewRoute = location.pathname.startsWith('/review/');
+
+  // The game is part of the cube, so whoever opens its address gets version B.
+  useEffect(() => {
+    if (location.pathname === '/game' && homeVersion !== 'b') setHomeVersion('b');
+  }, [location.pathname]);
 
   // Clear background when leaving detail pages
   useEffect(() => {
@@ -139,14 +144,14 @@ function RootInner() {
         </div>
       )}
 
-      {/* Pages */}
+      {/* Pages. The game is the same cube as the home, so going from one to the other does not change the page. */}
       <AnimatePresence mode="wait">
-        <Outlet key={location.pathname} />
+        <Outlet key={location.pathname === '/game' ? '/' : location.pathname} />
       </AnimatePresence>
 
       {/* Navigation */}
       <MainMenu detailTextColor={detailTextColor} />
-      {location.pathname === '/' && <VersionSwitch />}
+      {(location.pathname === '/' || location.pathname === '/game') && <VersionSwitch />}
 
       {/* ── Top-right button cluster ─────────────────────────────────────── */}
       <div className="fixed top-5 right-5 z-40 flex items-center gap-2">
@@ -180,8 +185,8 @@ function RootInner() {
           </motion.button>
         )}
 
-        {/* Close (X) — only on project detail pages */}
-        {isDetailRoute && (
+        {/* Close (X) — on project detail pages, and on every page of version B, which has no main menu */}
+        {(isDetailRoute || (homeVersion === 'b' && !isReviewRoute && location.pathname !== '/' && location.pathname !== '/game')) && (
           <motion.button
             onClick={() => navigate('/')}
             className={iconBtn}

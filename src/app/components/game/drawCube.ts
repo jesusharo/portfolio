@@ -3,9 +3,10 @@ import { apply, COLORS, multiply, rotation, type Matrix, type Piece, type Vec } 
 /** Distance from the viewer to the center, in pieces: the same perspective as the project cube. */
 const DISTANCE = 11.1;
 const PLASTIC: Vec = [38, 38, 38];
+/** Plastic of the project cube, which this one starts from, and its squares. */
+const HOME_PLASTIC: Vec = [28, 28, 28];
 const INSIDE: Vec = [15, 15, 15];
 const LIGHT: Vec = [-0.25, 0.53, 0.81];
-/** Color of the squares of the project cube, which this one starts from. */
 const GRAY: Vec = [43, 43, 43];
 
 export interface View {
@@ -36,7 +37,7 @@ const order = (viewer: number) => (viewer > 0.5 ? [-1, 0, 1] : viewer < -0.5 ? [
 
 /**
  * Draws the cube from back to front and returns the stickers that can be grabbed, the nearest one last.
- * `colored` goes from 0, all gray, to 1.
+ * `colored` goes from 0, when it looks like the front of the project cube, to 1.
  */
 export function drawCube(context: CanvasRenderingContext2D, pieces: Piece[], view: View, turning: Turning | null, colored: number, glow: number): Hit[] {
   const hits: Hit[] = [];
@@ -97,7 +98,7 @@ function drawPiece(context: CanvasRenderingContext2D, piece: Piece, view: View, 
       context.fillStyle = `rgb(${color.map(Math.round).join()})`;
       context.fill();
     };
-    const light = 0.7 + 0.34 * Math.max(0, dot(apply(view.matrix, normal), LIGHT));
+    const light = 1 + colored * (-0.3 + 0.34 * Math.max(0, dot(apply(view.matrix, normal), LIGHT)));
     const lit = (color: Vec) => color.map(value => Math.min(255, value * light)) as Vec;
     const sticker = piece.stickers.find(item => item.normal.every((value, i) => value === normal[i]));
     if (!sticker) {
@@ -105,12 +106,12 @@ function drawPiece(context: CanvasRenderingContext2D, piece: Piece, view: View, 
       continue;
     }
     const shape = outline(0.5, 0.13);
-    fill(shape, lit(PLASTIC));
+    fill(shape, lit(mix(HOME_PLASTIC, PLASTIC, colored)));
     // The colors arrive from one corner to the opposite one.
     const delay = (piece.at[0] - piece.at[1] - piece.at[2] + 3) / 12;
     const part = Math.max(0, Math.min(1, colored * 1.5 - delay));
     const color = mix(mix(GRAY, PAINT[sticker.color], part), [255, 255, 255], glow * 0.35);
-    fill(outline(0.455, 0.1), lit(color));
+    fill(outline(0.4756 - 0.0206 * colored, 0.0855 + 0.0145 * colored), lit(color));
     hits.push({ at: piece.at, normal, outline: shape });
   }
 }

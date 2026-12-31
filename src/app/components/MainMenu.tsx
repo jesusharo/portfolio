@@ -1,14 +1,10 @@
-import { Gamepad2, LayoutGrid, Mail, Sparkles } from 'lucide-react';
+import { LayoutGrid, Mail, Sparkles } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router';
 import type { SVGProps } from 'react';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
 import { useLanguage } from '../context/LanguageContext';
 import { contactMailto } from '../lib/contact';
 import { useNetworkState } from '../context/NetworkStateContext';
-import type { FaceId } from '../lib/cubeFaces';
-
-/** In version B these buttons turn the cube to a face instead of opening a page. */
-const CUBE_FACE: Record<string, FaceId> = { home: 'case_studies', about: 'about', contact: 'contact' };
 
 function AboutMeIcon({ className, style }: SVGProps<SVGSVGElement>) {
   return (
@@ -38,34 +34,26 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
   const location = useLocation();
   const { agent_visible, loading } = useSiteVisibility();
   const { language, toggleLanguage, t } = useLanguage();
-  const { homeVersion, cubeFront, requestCubeFace } = useNetworkState();
-  const isCube = homeVersion === 'b';
+  const { homeVersion } = useNetworkState();
+  // Version B has its menu above the cube: only the language stays here.
+  const isCube = homeVersion === 'b' || location.pathname === '/game';
 
   const links = [
     { id: 'home',     label: t('home'),         icon: LayoutGrid,  path: '/' },
     { id: 'agent',    label: t('agent'),        icon: Sparkles,    path: '/agent' },
     { id: 'about',    label: t('about'),     icon: AboutMeIcon, path: '/about' },
     { id: 'contact',  label: t('contact'),      icon: Mail,        path: '/contact' },
-    { id: 'game',     label: t('game'),         icon: Gamepad2,    path: '/game' },
   ].filter(link =>
     link.id !== 'agent' || (agent_visible && !loading)
   );
 
-  // Any of the project faces belongs to Home.
-  const cubeSection = cubeFront === 'about' || cubeFront === 'contact' ? cubeFront : 'home';
-
-  const isActive = ({ id, path }: typeof links[0]) =>
-    isCube && location.pathname === '/'
-      ? id === cubeSection
-      : path === '/agent'
+  const isActive = ({ path }: typeof links[0]) =>
+    path === '/agent'
       ? location.pathname === '/agent' || location.pathname.startsWith('/chat')
       : location.pathname === path;
 
   function open({ id, path }: typeof links[0]) {
-    if (isCube && CUBE_FACE[id]) {
-      requestCubeFace(CUBE_FACE[id]);
-      if (location.pathname !== '/') navigate('/');
-    } else if (id === 'contact') {
+    if (id === 'contact') {
       window.location.href = contactMailto(language);
     } else {
       navigate(path);
@@ -118,6 +106,15 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
           </div>
         )}
       </button>
+    );
+  }
+
+  if (isCube) {
+    return (
+      <>
+        <div className="fixed bottom-6 left-5 z-30 md:hidden">{languageBtn(false)}</div>
+        <div className="fixed bottom-[24px] left-[34px] z-30 hidden md:block">{languageBtn(true)}</div>
+      </>
     );
   }
 

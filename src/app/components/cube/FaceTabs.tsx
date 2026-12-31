@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
 import type { FaceId } from '../../lib/cubeFaces';
 
+export type TabId = FaceId | 'game';
+
 interface Props {
   label: string;
-  faces: { id: FaceId; title: string }[];
-  current: FaceId;
-  onSelect: (face: FaceId) => void;
+  faces: { id: TabId; title: string }[];
+  current: TabId;
+  onSelect: (tab: TabId) => void;
 }
 
-/** The names of the faces above the cube: white for the one in front, gray for the others. */
+/** The names of the faces above the cube, and the game: white for the one in front, gray for the others. */
 export default function FaceTabs({ label, faces, current, onSelect }: Props) {
   const row = useRef<HTMLDivElement>(null);
 
@@ -24,7 +26,7 @@ export default function FaceTabs({ label, faces, current, onSelect }: Props) {
     <nav aria-label={label} className="relative z-10 -mx-5 mt-1.5 will-change-transform md:mx-0 md:mt-2.5">
       <div
         ref={row}
-        className="relative flex justify-between gap-5 overflow-x-auto px-5 [scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-36px),transparent)] md:w-max md:min-w-full md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
+        className="relative flex justify-between gap-5 overflow-x-auto px-5 [scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-36px),transparent)] md:w-max md:gap-4 md:min-w-full md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
       >
         {faces.map(face => (
           <button

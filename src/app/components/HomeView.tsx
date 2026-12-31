@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useLocation } from 'react-router';
 import { motion } from 'motion/react';
 import PageTransition from './PageTransition';
 import CubeView from './cube/CubeView';
@@ -18,7 +18,8 @@ const SIDE_ARROWS_MIN_MARGIN = 140;
 
 export default function HomeView() {
   const { homeVersion } = useNetworkState();
-  return homeVersion === 'b' ? <CubeView /> : <ListHome />;
+  const { pathname } = useLocation();
+  return homeVersion === 'b' || pathname === '/game' ? <CubeView /> : <ListHome />;
 }
 
 function ListHome() {
