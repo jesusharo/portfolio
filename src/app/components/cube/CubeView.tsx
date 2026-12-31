@@ -3,6 +3,7 @@ import { useReducedMotion } from 'motion/react';
 import PageTransition from '../PageTransition';
 import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
 import FaceTabs from './FaceTabs';
+import { faceShape } from './faceShape';
 import TurnArrow from './TurnArrow';
 import { useCubeTurn } from './useCubeTurn';
 import { SLOTS, useSections } from './useSections';
@@ -65,6 +66,10 @@ export default function CubeView() {
   const gap = Math.round(size * 0.016);
   const cell = (size - gap * (columns + 1)) / columns;
 
+  const [body, shade] = useMemo(
+    () => ['#1c1c1c', '#000'].map(fill => faceShape({ size, cell, gap, columns, fill })),
+    [size, cell, gap, columns],
+  );
   const { follow, land, setLead, aligned } = useSections({
     faces: FACES, cube: cubeRef, stage: stageRef, size, cell, gap, count: columns, rigid: reduceMotion,
   });
@@ -185,8 +190,8 @@ export default function CubeView() {
                       aria-hidden={slot !== 'front' || undefined}
                       // React 18 has no `inert` prop: an empty string sets the attribute.
                       {...(slot !== 'front' ? { inert: '' } as object : {})}
-                      className="absolute inset-0 overflow-hidden rounded-[var(--corner)] bg-[#1c1c1c] [backface-visibility:hidden]"
-                      style={{ transform: `${SLOTS[slot].rotate} translateZ(${size / 2}px)` }}
+                      className="absolute inset-0 overflow-hidden rounded-[var(--corner)] bg-[length:100%_100%] [backface-visibility:hidden]"
+                      style={{ transform: `${SLOTS[slot].rotate} translateZ(${size / 2}px)`, backgroundImage: body }}
                     >
                       <div aria-hidden="true" className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={grid}>
                         {Array.from({ length: columns * columns }, (_, index) => <span key={index} className="rounded-[calc(var(--cell)*0.09)] bg-[#2b2b2b]" />)}
@@ -197,7 +202,7 @@ export default function CubeView() {
                           : <ProjectFace face={face} projects={byFace[face]} />}
                       </div>
                       {/* Darkens the copies that turn, by how far they look away. */}
-                      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black opacity-0" />
+                      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[length:100%_100%] opacity-0" style={{ backgroundImage: shade }} />
                     </section>
                   );
                 })}
