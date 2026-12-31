@@ -121,16 +121,24 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
         view.matrix = multiply(multiply(rotation(0, 0.5 * intro), rotation(1, -0.66 * intro)), multiply(transpose(START), s.view));
       }
       if (s.win < 1) view.matrix = multiply(s.view, rotation(1, ease(s.win) * Math.PI * 2));
-      const shadow = context.createRadialGradient(0, 0, 0, 0, 0, 1);
-      shadow.addColorStop(0, 'rgba(0,0,0,0.6)');
-      shadow.addColorStop(0.55, 'rgba(0,0,0,0.38)');
-      shadow.addColorStop(1, 'rgba(0,0,0,0)');
-      context.save();
-      context.translate(view.x, s.y + view.unit * 0.55);
-      context.scale(view.unit * 3.1, view.unit * 2.9);
-      context.fillStyle = shadow;
-      context.fillRect(-1, -1, 2, 2);
-      context.restore();
+      // The shadow on the floor, as wide as the cube looks from the front. The cube floats over it.
+      const reach = Math.max(...[-1.5, 1.5].flatMap(cx => [-1.5, 1.5].flatMap(cy => [-1.5, 1.5].map(cz => project(view, [cx, cy, cz])[0] - view.x))));
+      const floor = s.y + view.unit * (1.8 + 0.85 * intro);
+      const lift = s.win < 1 ? winning : 0;
+      for (const [width, height, strength] of [[1.25, 0.46, 0.55], [0.8, 0.2, 0.6]]) {
+        const shadow = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+        const dark = strength * (1 - lift * 0.35);
+        shadow.addColorStop(0, `rgba(0,0,0,${dark})`);
+        shadow.addColorStop(0.45, `rgba(0,0,0,${dark * 0.62})`);
+        shadow.addColorStop(0.75, `rgba(0,0,0,${dark * 0.2})`);
+        shadow.addColorStop(1, 'rgba(0,0,0,0)');
+        context.save();
+        context.translate(view.x, floor);
+        context.scale(reach * width * (1 - lift * 0.12), view.unit * height);
+        context.fillStyle = shadow;
+        context.fillRect(-1, -1, 2, 2);
+        context.restore();
+      }
       s.hits = drawCube(context, s.game.pieces, view, s.turning, intro, s.win < 1 ? winning : 0);
     };
     s.frame = requestAnimationFrame(paint);
@@ -215,9 +223,9 @@ export function useGame({ area, canvas, box, homeSize }: Options) {
       element.width = Math.round(outer.width * ratio);
       element.height = Math.round(outer.height * ratio);
       s.x = inner.left - outer.left + inner.width / 2;
-      s.y = inner.top - outer.top + inner.height / 2;
-      // Turned any way, a cube reaches up to 1.73 times its half side.
-      s.unit = Math.min(inner.width / 4.75, inner.height / 4.75, 128);
+      // Turned any way, a cube reaches up to 1.73 times its half side. Below it goes the shadow.
+      s.unit = Math.min(inner.width / 4.75, inner.height / 5.5, 128);
+      s.y = inner.top - outer.top + inner.height / 2 - s.unit * 0.3;
       wake();
     };
     const observer = new ResizeObserver(measure);
