@@ -92,6 +92,23 @@ export default function GeneralEditor() {
     }
   }
 
+  const languageSwitch = (
+    <div className="mt-4 flex w-fit rounded-[7px] border border-white/10 bg-white/[0.03] p-0.5">
+      {(['en', 'es'] as const).map(lang => (
+        <button
+          key={lang}
+          type="button"
+          aria-pressed={introLanguage === lang}
+          onClick={() => setIntroLanguage(lang)}
+          className={`rounded-[5px] px-2 py-1 text-[0.7rem] ${introLanguage === lang ? 'bg-white/15 text-white' : 'text-white/45 hover:text-white'}`}
+        >
+          {lang === 'en' ? 'English' : 'Español'}
+        </button>
+      ))}
+    </div>
+  );
+  const inputClass = 'mt-1 w-full rounded-[10px] border border-white/10 bg-white/5 px-3 py-2 text-[0.85rem] text-white/85 outline-none focus:border-white/30';
+
   if (loading) return (
     <div className="flex items-center justify-center h-full text-white/30 text-[0.85rem] font-['Source_Sans_3',sans-serif]">
       Loading…
@@ -171,19 +188,7 @@ export default function GeneralEditor() {
                 className="data-[state=checked]:bg-[#d25d5f] data-[state=unchecked]:bg-white/15"
               />
             </label>
-            <div className="mt-4 flex w-fit rounded-[7px] border border-white/10 bg-white/[0.03] p-0.5">
-              {(['en', 'es'] as const).map(lang => (
-                <button
-                  key={lang}
-                  type="button"
-                  aria-pressed={introLanguage === lang}
-                  onClick={() => setIntroLanguage(lang)}
-                  className={`rounded-[5px] px-2 py-1 text-[0.7rem] ${introLanguage === lang ? 'bg-white/15 text-white' : 'text-white/45 hover:text-white'}`}
-                >
-                  {lang === 'en' ? 'English' : 'Español'}
-                </button>
-              ))}
-            </div>
+            {languageSwitch}
             {([
               ['name', 'Name'],
               [introLanguage === 'es' ? 'role_es' : 'role', 'Role'],
@@ -196,10 +201,59 @@ export default function GeneralEditor() {
                   value={homeIntro[field]}
                   maxLength={200}
                   onChange={event => updateIntro({ [field]: event.target.value })}
-                  className="mt-1 w-full rounded-[10px] border border-white/10 bg-white/5 px-3 py-2 text-[0.85rem] text-white/85 outline-none focus:border-white/30"
+                  className={inputClass}
                 />
               </label>
             ))}
+          </section>
+        )}
+
+        {homeIntro && (
+          <section className="mt-4 rounded-[12px] border border-white/10 bg-white/[0.02] p-4">
+            <div className="text-white/75 text-[0.9rem] font-semibold">About face of the cube</div>
+            <p className="mt-1.5 text-white/35 text-[0.75rem] leading-relaxed">
+              The text and the resume square, in version B of the home.
+            </p>
+            {languageSwitch}
+            <label className="mt-3 block text-[0.75rem] font-normal text-white/50">
+              About text
+              <textarea
+                rows={5}
+                value={homeIntro[introLanguage === 'es' ? 'about_text_es' : 'about_text'] ?? ''}
+                maxLength={400}
+                onChange={event => updateIntro({ [introLanguage === 'es' ? 'about_text_es' : 'about_text']: event.target.value })}
+                className={`${inputClass} resize-none leading-snug`}
+              />
+            </label>
+            <label className="mt-3 block text-[0.75rem] font-normal text-white/50">
+              Resume square: text
+              <input
+                value={homeIntro[introLanguage === 'es' ? 'resume_label_es' : 'resume_label'] ?? ''}
+                maxLength={40}
+                onChange={event => updateIntro({ [introLanguage === 'es' ? 'resume_label_es' : 'resume_label']: event.target.value })}
+                className={inputClass}
+              />
+            </label>
+            <div className="mt-3 text-[0.75rem] font-normal text-white/50">
+              Resume square: background
+              <div className="mt-1 flex items-center gap-2">
+                <input
+                  type="color"
+                  aria-label="Choose the background of the resume square"
+                  value={/^#[0-9a-f]{6}$/i.test(homeIntro.resume_color) ? homeIntro.resume_color : '#f1ece2'}
+                  onChange={event => updateIntro({ resume_color: event.target.value })}
+                  className="h-9 w-9 shrink-0 cursor-pointer rounded-[8px] border border-white/10 bg-transparent p-0.5"
+                />
+                <input
+                  aria-label="Background of the resume square, as a hex color"
+                  value={homeIntro.resume_color ?? ''}
+                  maxLength={7}
+                  onChange={event => updateIntro({ resume_color: event.target.value })}
+                  className={`${inputClass} !mt-0 min-w-0 flex-1`}
+                />
+              </div>
+              <p className="mt-1.5 text-[0.7rem] text-white/35">The text turns dark or white by itself, so that it can always be read.</p>
+            </div>
           </section>
         )}
 

@@ -16,7 +16,7 @@ const DEFAULT_VISIBILITY: SiteVisibility = {
   projects_grid_columns: 4,
   case_studies_grid_columns: 4,
   // Only used if settings cannot be loaded; the server owns the real defaults.
-  home_intro: { visible: true, name: 'Jesús Haro', title: 'Workbook', title_es: '', role: 'Senior Product Designer', role_es: '', tagline: '', tagline_es: '' },
+  home_intro: { visible: true, name: 'Jesús Haro', title: 'Workbook', title_es: '', role: 'Senior Product Designer', role_es: '', tagline: '', tagline_es: '', about_text: '', about_text_es: '', resume_label: '', resume_label_es: '', resume_color: '#f1ece2' },
 };
 
 export function useSiteVisibility() {

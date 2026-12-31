@@ -25,6 +25,9 @@ test('home intro falls back to defaults but respects empty lines and visibility'
   assert.equal(intro.name, DEFAULT_HOME_INTRO.name);
   assert.equal(intro.title, 'Workbook');
   assert.equal(normalizeHomeIntro({ title: '' }).title, '');
+  const about = normalizeHomeIntro({ about_text: 'Research & design', resume_label: '<b>CV</b>', resume_color: '#ABCDEF' });
+  assert.deepEqual([about.about_text, about.resume_label, about.resume_color], ['Research & design', 'CV', '#abcdef']);
+  assert.equal(normalizeHomeIntro({ resume_color: 'red;}' }).resume_color, DEFAULT_HOME_INTRO.resume_color);
 });
 
 test('seeded case studies survive sanitizing unchanged', () => {

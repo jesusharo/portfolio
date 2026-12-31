@@ -40,6 +40,12 @@ export interface HomeIntro {
   role_es: string;
   tagline: string;
   tagline_es: string;
+  about_text: string;
+  about_text_es: string;
+  resume_label: string;
+  resume_label_es: string;
+  /** Background of the resume square, as #rrggbb. */
+  resume_color: string;
 }
 
 export interface SiteSettings {
