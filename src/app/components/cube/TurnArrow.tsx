@@ -20,7 +20,7 @@ export default function TurnArrow({ slot, label, onTurn, className = '', style }
       aria-label={label}
       title={label}
       style={style}
-      className={`flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#2b2b2b] text-[#a3a3a3] outline-none transition-colors hover:bg-[#3a3a3a] hover:text-[#d4d4d4] focus-visible:ring-2 focus-visible:ring-white/70 ${className}`}
+      className={`flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a3a3a3] outline-none transition-colors hover:bg-[#333333] hover:text-[#d4d4d4] active:bg-[#333333] focus-visible:ring-2 focus-visible:ring-white/70 ${className}`}
     >
       <Icon size={22} strokeWidth={1.75} aria-hidden="true" />
     </button>
