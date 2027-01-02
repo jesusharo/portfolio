@@ -24,7 +24,6 @@ const dictionary: Record<string, { en: string; es: string }> = {
   aboutFace: { en: 'About me', es: 'Sobre mí' },
   turnTo: { en: 'Turn to', es: 'Girar a' },
   game: { en: 'Game', es: 'Juego' },
-  gameIntro: { en: 'Solve the color cube.', es: 'Arma el cubo de colores.' },
   gamePlay: { en: 'Play', es: 'Jugar' },
   gameHelp: { en: 'Drag a piece to turn its section. Drag the background to turn the whole cube.', es: 'Arrastra una pieza para girar su sección. Arrastra el fondo para girar el cubo completo.' },
   gameHelpTouch: { en: 'Drag a piece to turn its section. Use two fingers, or drag the background, to turn the whole cube.', es: 'Arrastra una pieza para girar su sección. Usa dos dedos, o arrastra el fondo, para girar el cubo completo.' },

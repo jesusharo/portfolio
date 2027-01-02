@@ -19,7 +19,7 @@ const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-
 const BODY_TEXT = 'text-[max(0.8125rem,calc(var(--size)*0.029))] leading-[1.45]';
 
 /** First row of every face: an icon sticker and a wide one with the title. */
-function FaceHeader({ face, title, tagline }: { face: FaceId; title: string; tagline: string }) {
+function FaceHeader({ face, title, tagline }: { face: Exclude<FaceId, 'game'>; title: string; tagline: string }) {
   return (
     <>
       <div className={`${DARK_STICKER} flex items-center justify-center text-white/85`}><FaceIcon face={face} /></div>
@@ -115,26 +115,29 @@ export function AboutFace({ intro }: { intro: HomeIntro }) {
   );
 }
 
-/** Green, white, blue, yellow: the red ones would blend with the button. */
-const GAME_COLORS = [4, 2, 5, 3];
+/** Colors of the squares around the one that starts the game, which is the only red one. */
+const GAME_COLORS = [4, 2, 5, 3, 1, 5, 4, 2];
 
-/** The way into the game: the whole face below the title starts it. */
+/** The way into the game: the face looks like the color cube, and all of it starts the game. */
 export function GameFace({ columns, onPlay }: { columns: number; onPlay: () => void }) {
   const { t } = useLanguage();
-  const grid = { display: 'grid', gap: 'var(--gap)', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${columns - 1}, minmax(0, 1fr))` };
+  const middle = Math.floor((columns - 1) / 2) * (columns + 1);
   return (
-    <>
-      <FaceHeader face="game" title={t('game')} tagline={t('gameIntro')} />
-      <button type="button" onClick={onPlay} className={`group min-h-0 min-w-0 cursor-pointer bg-[#1c1c1c] ${STICKER} ${FOCUS}`} style={{ ...grid, gridColumn: '1 / -1', gridRow: '2 / -1' }}>
-        {/* The last two squares are for the word. */}
-        {Array.from({ length: columns * (columns - 1) - 2 }, (_, index) => (
-          <span key={index} aria-hidden="true" className={STICKER} style={{ backgroundColor: COLORS[GAME_COLORS[index % GAME_COLORS.length]] }} />
-        ))}
-        <span className={`${STICKER} flex min-w-0 items-center justify-center gap-[calc(var(--cell)*0.08)] bg-[#d25d5f] text-[max(1rem,calc(var(--size)*0.042))] font-semibold text-white transition-colors group-hover:bg-[#c25052]`} style={{ gridColumn: 'span 2' }}>
-          <Play fill="currentColor" strokeWidth={1.5} aria-hidden="true" className="size-[1em] shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.12] motion-reduce:transition-none" />
+    <button
+      type="button"
+      onClick={onPlay}
+      aria-label={`${t('gamePlay')}: ${t('game')}`}
+      className={`group grid min-h-0 min-w-0 cursor-pointer gap-[var(--gap)] bg-[#1c1c1c] ${STICKER} ${FOCUS}`}
+      style={{ gridArea: '1 / 1 / -1 / -1', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${columns}, minmax(0, 1fr))` }}
+    >
+      {Array.from({ length: columns * columns }, (_, index) => index === middle ? (
+        <span key={index} className={`${STICKER} flex min-w-0 flex-col items-center justify-center gap-[calc(var(--cell)*0.06)] text-[max(1rem,calc(var(--size)*0.042))] font-semibold leading-[1.2] text-white`} style={{ backgroundColor: COLORS[0] }}>
+          <Play fill="currentColor" strokeWidth={1.5} aria-hidden="true" className="size-[calc(var(--cell)*0.28)] shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.12] motion-reduce:transition-none" />
           {t('gamePlay')}
         </span>
-      </button>
-    </>
+      ) : (
+        <span key={index} className={STICKER} style={{ backgroundColor: COLORS[GAME_COLORS[(index - (index > middle ? 1 : 0)) % GAME_COLORS.length]] }} />
+      ))}
+    </button>
   );
 }
