@@ -1,4 +1,4 @@
-import { CircleUserRound, FlaskConical, Mail, Palette } from 'lucide-react';
+import { CircleUserRound, FlaskConical, Gamepad2, Palette } from 'lucide-react';
 import type { FaceId } from '../../lib/cubeFaces';
 
 function FourCircles({ className }: { className: string }) {
@@ -27,6 +27,6 @@ export default function FaceIcon({ face }: { face: FaceId }) {
     case 'visual_work': return <Palette {...props} />;
     case 'lab': return <FlaskConical {...props} />;
     case 'about': return <CircleUserRound {...props} />;
-    case 'contact': return <Mail {...props} />;
+    case 'game': return <Gamepad2 {...props} />;
   }
 }

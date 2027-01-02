@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useReducedMotion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router';
 import PageTransition from '../PageTransition';
-import { AboutFace, ContactFace, ProjectFace, type CubeProject } from './faces';
-import FaceTabs, { type TabId } from './FaceTabs';
+import { AboutFace, GameFace, ProjectFace, type CubeProject } from './faces';
+import FaceTabs from './FaceTabs';
 import GameCube from '../game/GameCube';
 import { faceShape } from './faceShape';
 import TurnArrow from './TurnArrow';
@@ -12,6 +12,7 @@ import { SLOTS, useSections } from './useSections';
 import { useWheelTurn } from './useWheelTurn';
 import { useCubeSize } from './useCubeSize';
 import { getProjects } from '../../lib/api';
+import { contactMailto } from '../../lib/contact';
 import { localized } from '../../lib/localizedContent';
 import { faceText, PROJECT_FACES, slotsFor, type CubePosition, type FaceId, type ProjectFaceId, type Slot, type Turn } from '../../lib/cubeFaces';
 import type { LauncherProject } from '../LauncherTile';
@@ -20,7 +21,7 @@ import { useNetworkState } from '../../context/NetworkStateContext';
 import { useProjectZoom } from '../../context/ProjectZoomContext';
 import { useSiteVisibility } from '../../hooks/useSiteVisibility';
 
-const FACES: FaceId[] = [...PROJECT_FACES.map(face => face.id), 'about', 'contact'];
+const FACES: FaceId[] = [...PROJECT_FACES.map(face => face.id), 'about', 'game'];
 
 /** Space between the front face and each of the four arrows. */
 const ARROW_GAP = 16;
@@ -100,7 +101,7 @@ export default function CubeView() {
   const showFaces = useCallback(() => {
     const face = nextFace.current;
     nextFace.current = null;
-    if (face === 'about' || face === 'contact') jumpTo({ side: lastPosition.side, pole: face });
+    if (face === 'about') jumpTo({ side: lastPosition.side, pole: face });
     else if (face) jumpTo({ side: PROJECT_FACES.findIndex(item => item.id === face), pole: null });
     setBlank(false);
   }, [jumpTo]);
@@ -130,7 +131,7 @@ export default function CubeView() {
     }, SWAP_MS);
   }, []);
 
-  function openTab(tab: TabId) {
+  function openTab(tab: FaceId) {
     if (tab === 'game') {
       if (!playing) navigate('/game');
     } else if (playing || gameOn) {
@@ -181,11 +182,8 @@ export default function CubeView() {
       const slot = KEYS[event.key];
       if (!slot || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const focused = event.target instanceof HTMLElement ? event.target : null;
-      if (focused?.isContentEditable || focused?.closest('select')) return;
+      if (focused?.isContentEditable || focused?.closest('input, textarea, select')) return;
       const inCube = cubeRef.current?.contains(focused) ?? false;
-      const field = focused?.closest<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
-      // An empty contact field has no text to move through, so it does not hold the cube.
-      if (field && (!inCube || field.value)) return;
       if (still.current) return;
       event.preventDefault();
       // The face that had the focus turns away, so the cube takes it.
@@ -196,7 +194,7 @@ export default function CubeView() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [turn]);
 
-  const titleOf = (face: FaceId) => face === 'about' || face === 'contact'
+  const titleOf = (face: FaceId) => face === 'about' || face === 'game'
     ? t(face)
     : faceText(PROJECT_FACES.find(item => item.id === face)!, language).title;
   const arrow = (slot: Turn, className?: string, style?: CSSProperties) => (
@@ -219,7 +217,8 @@ export default function CubeView() {
           </header>
           <FaceTabs
             label={t('cubeFaces')}
-            faces={[...FACES.map(face => ({ id: face, title: face === 'about' ? t('aboutFace') : titleOf(face) })), { id: 'game' as const, title: t('game') }]}
+            faces={FACES.map(face => ({ id: face, title: face === 'about' ? t('aboutFace') : titleOf(face) }))}
+            contact={{ title: t('contact'), href: contactMailto(language) }}
             current={playing ? 'game' : cubeFront}
             onSelect={openTab}
           />
@@ -273,7 +272,7 @@ export default function CubeView() {
                       </div>
                       <div className="absolute inset-0 grid gap-[var(--gap)] p-[var(--gap)]" style={{ ...grid, opacity: blank ? 0 : 1, transition: reduceMotion ? undefined : `opacity ${BLANK_MS}ms` }}>
                         {face === 'about' ? <AboutFace intro={intro} />
-                          : face === 'contact' ? <ContactFace />
+                          : face === 'game' ? <GameFace columns={columns} onPlay={() => openTab('game')} />
                           : <ProjectFace face={face} projects={byFace[face]} />}
                       </div>
                       {/* Darkens the copies that turn, by how far they look away. */}

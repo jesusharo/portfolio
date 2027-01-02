@@ -65,8 +65,6 @@ export function useSections(options: Options) {
       for (const slot of shown) {
         const live = cube.current!.children[faces.indexOf(slots[slot])] as HTMLElement;
         const copy = live.cloneNode(true) as HTMLElement;
-        const fields = live.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
-        copy.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea').forEach((field, at) => { field.value = fields[at].value; });
         copy.querySelectorAll('[id], [data-project]').forEach(node => { node.removeAttribute('id'); node.removeAttribute('data-project'); });
         copy.style.transform = 'none';
         // A box that cuts the copy. `clip-path` does it too, but Chrome drops some of the pieces in 3D.

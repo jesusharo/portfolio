@@ -158,9 +158,6 @@ export function useCubeTurn({ initial, size, onFrame, onSettle, onRest, onLand, 
     // A second finger does not take the cube, but a new press of the same pointer means that the last one ended.
     if (drag.current && drag.current.pointer !== event.pointerId) return;
     suppressClick.current = false;
-    // A field with text being edited keeps the pointer for selecting it.
-    const field = (event.target as HTMLElement).closest<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
-    if (field && field === document.activeElement && field.value) return;
     // Grabbing a cube that is still moving holds it where it is.
     const moving = running.current !== null;
     running.current?.stop();

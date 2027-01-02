@@ -1,11 +1,10 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { FileText } from 'lucide-react';
+import { FileText, Play } from 'lucide-react';
 import type { LauncherProject } from '../LauncherTile';
 import FaceIcon from './FaceIcon';
 import { faceText, PROJECT_FACES, type FaceId, type ProjectFaceId } from '../../lib/cubeFaces';
 import { readableTextColor } from '../../lib/color';
-import { CONTACT_EMAIL, contactFormMailto } from '../../lib/contact';
+import { COLORS } from '../../lib/rubik';
 import { localized } from '../../lib/localizedContent';
 import type { HomeIntro } from '../../lib/api';
 import { useProjectZoom } from '../../context/ProjectZoomContext';
@@ -69,11 +68,6 @@ export function ProjectFace({ face, projects }: { face: ProjectFaceId; projects:
   );
 }
 
-/** Everything below the header row. */
-function FaceBody({ children }: { children: ReactNode }) {
-  return <div className={`${DARK_STICKER} min-h-0 min-w-0 p-[calc(var(--cell)*0.14)]`} style={{ gridColumn: '1 / -1', gridRow: '2 / -1' }}>{children}</div>;
-}
-
 /** Logos of the networks, drawn in the color of the text. */
 const LOGOS = {
   linkedin: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452z',
@@ -121,36 +115,26 @@ export function AboutFace({ intro }: { intro: HomeIntro }) {
   );
 }
 
-export function ContactFace() {
-  const { language, t } = useLanguage();
-  const id = useId();
-  const [name, setName] = useState('');
-  const [message, setMessage] = useState('');
+/** Green, white, blue, yellow: the red ones would blend with the button. */
+const GAME_COLORS = [4, 2, 5, 3];
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    window.location.href = contactFormMailto(language, { name: name.trim(), message: message.trim() });
-  }
-
-  // 16px keeps iOS from zooming into the page when a field gets the focus.
-  const field = 'w-full min-w-0 select-text rounded-[8px] border border-white/15 bg-black/25 px-3 text-[1rem] text-white outline-none placeholder:text-white/45 focus:border-white/50';
+/** The way into the game: the whole face below the title starts it. */
+export function GameFace({ columns, onPlay }: { columns: number; onPlay: () => void }) {
+  const { t } = useLanguage();
+  const grid = { display: 'grid', gap: 'var(--gap)', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${columns - 1}, minmax(0, 1fr))` };
   return (
     <>
-      <FaceHeader face="contact" title={t('contact')} tagline={t('contactIntro')} />
-      <FaceBody>
-        <form onSubmit={submit} className="flex h-full flex-col gap-[calc(var(--cell)*0.08)]">
-          <label htmlFor={`${id}-name`} className="sr-only">{t('yourName')}</label>
-          <input id={`${id}-name`} className={`${field} h-10 shrink-0`} value={name} onChange={e => setName(e.target.value)} placeholder={t('yourName')} autoComplete="name" required pattern=".*\S.*" maxLength={100} />
-          <label htmlFor={`${id}-message`} className="sr-only">{t('yourMessage')}</label>
-          <textarea id={`${id}-message`} className={`${field} min-h-0 flex-1 resize-none py-2 leading-snug`} value={message} onChange={e => setMessage(e.target.value)} placeholder={t('yourMessage')} required maxLength={1500} />
-          <div className="flex shrink-0 items-center gap-3">
-            <button type="submit" className={`h-10 shrink-0 cursor-pointer rounded-full bg-[#d25d5f] px-5 text-[0.95rem] font-semibold text-white transition-colors hover:bg-[#c25052] ${FOCUS}`}>{t('send')}</button>
-            <p className="min-w-0 select-text text-[0.8125rem] leading-snug text-white/60">
-              {t('sendNote')}<br /><span className="break-all">{CONTACT_EMAIL}</span>
-            </p>
-          </div>
-        </form>
-      </FaceBody>
+      <FaceHeader face="game" title={t('game')} tagline={t('gameIntro')} />
+      <button type="button" onClick={onPlay} className={`group min-h-0 min-w-0 cursor-pointer bg-[#1c1c1c] ${STICKER} ${FOCUS}`} style={{ ...grid, gridColumn: '1 / -1', gridRow: '2 / -1' }}>
+        {/* The last two squares are for the word. */}
+        {Array.from({ length: columns * (columns - 1) - 2 }, (_, index) => (
+          <span key={index} aria-hidden="true" className={STICKER} style={{ backgroundColor: COLORS[GAME_COLORS[index % GAME_COLORS.length]] }} />
+        ))}
+        <span className={`${STICKER} flex min-w-0 items-center justify-center gap-[calc(var(--cell)*0.08)] bg-[#d25d5f] text-[max(1rem,calc(var(--size)*0.042))] font-semibold text-white transition-colors group-hover:bg-[#c25052]`} style={{ gridColumn: 'span 2' }}>
+          <Play fill="currentColor" strokeWidth={1.5} aria-hidden="true" className="size-[1em] shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.12] motion-reduce:transition-none" />
+          {t('gamePlay')}
+        </span>
+      </button>
     </>
   );
 }
