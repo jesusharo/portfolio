@@ -40,6 +40,12 @@ export interface HomeIntro {
   role_es: string;
   tagline: string;
   tagline_es: string;
+  about_text: string;
+  about_text_es: string;
+  resume_label: string;
+  resume_label_es: string;
+  /** Background of the resume square, as #rrggbb. */
+  resume_color: string;
 }
 
 export interface SiteSettings {
@@ -94,7 +100,22 @@ export async function updatePageVisibility(
 }
 
 // Projects (public)
+const preloaded = new Map<string, { at: number; request: Promise<unknown> }>();
+
+/** Asks for a list that the next page is about to need, so that it is there when the page appears. */
+export function preloadProjects(type: string) {
+  preloaded.delete(type);
+  const request = getProjects(type).catch(() => null);
+  preloaded.set(type, { at: Date.now(), request });
+}
+
 export async function getProjects(type?: string) {
+  const early = type ? preloaded.get(type) : undefined;
+  if (type && early) {
+    preloaded.delete(type);
+    const data = Date.now() - early.at < 5000 ? await early.request : null;
+    if (data) return data;
+  }
   const url = type ? `${BASE}/projects?type=${type}` : `${BASE}/projects`;
   const res = await fetch(url);
   return res.json();

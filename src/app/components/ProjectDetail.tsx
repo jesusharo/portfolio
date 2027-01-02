@@ -13,6 +13,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
 import { useContentGuide } from '../hooks/useContentGuide';
 import { useNetworkState } from '../context/NetworkStateContext';
+import { useProjectZoom } from '../context/ProjectZoomContext';
 import { getProjects, getEditorProjects, getReviewProject, updateProject } from '../lib/api';
 import { useLanguage } from '../context/LanguageContext';
 import CasePager from './CasePager';
@@ -211,6 +212,7 @@ function SortableContentSection({ id, className, children }: { id: string; class
 export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode; reviewMode?: boolean }) {
   const { id, token } = useParams<{ id: string; token: string }>();
   const navigate = useNavigate();
+  const { closeTo } = useProjectZoom();
   const {
     setNetworkState,
     setPageBackground,
@@ -472,13 +474,13 @@ export default function ProjectDetail({ mode, reviewMode = false }: { mode: Mode
       if (tag === 'input' || tag === 'textarea' || el.contentEditable === 'true') return;
 
       if (reviewMode) return;
-      if (e.key === 'Escape') navigate(listPath);
+      if (e.key === 'Escape') closeTo(listPath);
       if (e.key === 'ArrowLeft' && prevItem) navigate(`${detailPath}/${prevItem.id}`);
       if (e.key === 'ArrowRight' && nextItem) navigate(`${detailPath}/${nextItem.id}`);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [prevItem, nextItem, navigate, listPath, detailPath, reviewMode]);
+  }, [prevItem, nextItem, navigate, closeTo, listPath, detailPath, reviewMode]);
 
   // Show the project name in the sticky bar only after the page title leaves the screen.
   const titleRef = useRef<HTMLDivElement>(null);

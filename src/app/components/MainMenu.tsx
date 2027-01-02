@@ -4,6 +4,7 @@ import type { SVGProps } from 'react';
 import { useSiteVisibility } from '../hooks/useSiteVisibility';
 import { useLanguage } from '../context/LanguageContext';
 import { contactMailto } from '../lib/contact';
+import { useNetworkState } from '../context/NetworkStateContext';
 
 function AboutMeIcon({ className, style }: SVGProps<SVGSVGElement>) {
   return (
@@ -33,6 +34,9 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
   const location = useLocation();
   const { agent_visible, loading } = useSiteVisibility();
   const { language, toggleLanguage, t } = useLanguage();
+  const { homeVersion } = useNetworkState();
+  // Version B has its menu above the cube: only the language stays here.
+  const isCube = homeVersion === 'b' || location.pathname === '/game';
 
   const links = [
     { id: 'home',     label: t('home'),         icon: LayoutGrid,  path: '/' },
@@ -43,19 +47,26 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
     link.id !== 'agent' || (agent_visible && !loading)
   );
 
-  const isActive = (path: string) =>
+  const isActive = ({ path }: typeof links[0]) =>
     path === '/agent'
       ? location.pathname === '/agent' || location.pathname.startsWith('/chat')
       : location.pathname === path;
 
+  function open({ id, path }: typeof links[0]) {
+    if (id === 'contact') {
+      window.location.href = contactMailto(language);
+    } else {
+      navigate(path);
+    }
+  }
+
   function renderBtn(link: typeof links[0], desktop: boolean) {
     const Icon = link.icon;
-    const active = isActive(link.path);
-    const isContact = link.id === 'contact';
+    const active = isActive(link);
     return (
       <button
         key={link.id}
-        onClick={() => isContact ? window.location.href = contactMailto(language) : navigate(link.path)}
+        onClick={() => open(link)}
         aria-label={link.label}
         aria-current={active ? 'page' : undefined}
         className={`${desktop ? 'group relative' : ''} cursor-pointer flex items-center justify-center rounded-full transition-all duration-200 ${
@@ -95,6 +106,15 @@ export default function MainMenu({ detailTextColor }: { detailTextColor?: string
           </div>
         )}
       </button>
+    );
+  }
+
+  if (isCube) {
+    return (
+      <>
+        <div className="fixed bottom-6 left-5 z-30 rounded-full bg-[rgba(48,48,48,0.85)] backdrop-blur-md md:hidden">{languageBtn(false)}</div>
+        <div className="fixed bottom-[24px] left-[34px] z-30 hidden md:block">{languageBtn(true)}</div>
+      </>
     );
   }
 

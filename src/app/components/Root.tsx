@@ -4,8 +4,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { SquarePen, PenLine, Check, X } from 'lucide-react';
 import NetworkVisualization from './NetworkVisualization';
 import MainMenu from './MainMenu';
+import VersionSwitch from './VersionSwitch';
 import EditorDrawer from './editor/EditorDrawer';
 import { NetworkStateProvider, useNetworkState } from '../context/NetworkStateContext';
+import { ProjectZoomProvider, useProjectZoom } from '../context/ProjectZoomContext';
 import { triggerHaptic } from '../lib/haptics';
 import { getSiteSettings } from '../lib/api';
 import { applyFavicon } from '../lib/favicon';
@@ -23,8 +25,10 @@ function RootInner() {
     editorMode, setEditorMode,
     editorAuthed,
     requestSave,
+    homeVersion, setHomeVersion,
   } = useNetworkState();
 
+  const { closeTo, covered } = useProjectZoom();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pendingEditMode = useRef(false);
   const lastHapticRef = useRef(0);
@@ -47,6 +51,21 @@ function RootInner() {
 
   const isDetailRoute = /^\/(projects|cases)\/.+/.test(location.pathname);
   const isReviewRoute = location.pathname.startsWith('/review/');
+
+  // The game is part of the cube, so whoever opens its address gets version B.
+  useEffect(() => {
+    if (location.pathname === '/game' && homeVersion !== 'b') setHomeVersion('b');
+  }, [location.pathname]);
+
+  // In version B the resume closes like the projects, which have their own Escape key.
+  useEffect(() => {
+    if (homeVersion !== 'b' || location.pathname !== '/about' || drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeTo('/');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [homeVersion, location.pathname, drawerOpen, closeTo]);
 
   // Clear background when leaving detail pages
   useEffect(() => {
@@ -126,21 +145,24 @@ function RootInner() {
       <motion.div
         className="absolute inset-0"
         animate={{ backgroundColor: pageBackground ?? '#1c1c1c' }}
-        transition={{ duration: 0.4, ease: 'easeInOut' }}
+        transition={{ duration: covered ? 0 : 0.4, ease: 'easeInOut' }}
       />
 
-      {/* Network visualization */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <NetworkVisualization />
-      </div>
+      {/* Network visualization: version B and the game have a plain background */}
+      {homeVersion === 'a' && location.pathname !== '/game' && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <NetworkVisualization />
+        </div>
+      )}
 
-      {/* Pages */}
+      {/* Pages. The game is the same cube as the home, so going from one to the other does not change the page. */}
       <AnimatePresence mode="wait">
-        <Outlet key={location.pathname} />
+        <Outlet key={location.pathname === '/game' ? '/' : location.pathname} />
       </AnimatePresence>
 
       {/* Navigation */}
       <MainMenu detailTextColor={detailTextColor} />
+      {(location.pathname === '/' || location.pathname === '/game') && <VersionSwitch />}
 
       {/* ── Top-right button cluster ─────────────────────────────────────── */}
       <div className="fixed top-5 right-5 z-40 flex items-center gap-2">
@@ -174,10 +196,10 @@ function RootInner() {
           </motion.button>
         )}
 
-        {/* Close (X) — only on project detail pages */}
-        {isDetailRoute && (
+        {/* Close (X) — on project detail pages, and on every page of version B, which has no main menu */}
+        {(isDetailRoute || (homeVersion === 'b' && !isReviewRoute && location.pathname !== '/' && location.pathname !== '/game')) && (
           <motion.button
-            onClick={() => navigate('/')}
+            onClick={() => closeTo('/')}
             className={iconBtn}
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
@@ -197,7 +219,9 @@ function RootInner() {
 export default function Root() {
   return (
     <NetworkStateProvider>
-      <RootInner />
+      <ProjectZoomProvider>
+        <RootInner />
+      </ProjectZoomProvider>
     </NetworkStateProvider>
   );
 }

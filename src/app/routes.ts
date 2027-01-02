@@ -28,6 +28,7 @@ export const router = createBrowserRouter([
       { path: "review/:token", Component: ProjectReview },
       { path: "contact", Component: ContactView },
       { path: "about", Component: AboutView },
+      { path: "game", Component: HomeView },
       { path: "login-editor", Component: () => null },
       { path: "*", Component: NotFound },
     ],

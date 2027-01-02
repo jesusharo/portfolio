@@ -36,6 +36,8 @@ ALTER TABLE projects ADD COLUMN IF NOT EXISTS review_token_created_at TIMESTAMPT
 -- Home launcher: short context line shown below a case study.
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS home_label TEXT DEFAULT '';
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS home_label_es TEXT DEFAULT '';
+-- Cube home (version B): face that shows the project. Case studies always go on their own face.
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS cube_face TEXT NOT NULL DEFAULT 'products';
 
 CREATE TABLE IF NOT EXISTS images (
   id UUID PRIMARY KEY,

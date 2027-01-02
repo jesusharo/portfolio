@@ -4,6 +4,7 @@
  */
 import { pool } from './db.mjs';
 import { caseStudyDrafts } from './case-study-drafts.mjs';
+import { INITIAL_CUBE_FACES } from './cube-faces.mjs';
 
 const SEEDS = {
   // Fill the first two case studies, only while they are still empty.
@@ -16,6 +17,14 @@ const SEEDS = {
                 content_blocks = $2, updated_at = NOW()
          WHERE id = $1 AND content_blocks = '[]'::jsonb AND COALESCE(description, '') = ''`,
         [id, JSON.stringify(content_blocks), ...Object.values(fields)],
+      );
+    }
+  },
+  'initial-cube-faces': async client => {
+    for (const [face, slugs] of Object.entries(INITIAL_CUBE_FACES)) {
+      await client.query(
+        `UPDATE projects SET cube_face = $1 WHERE type = 'ui_project' AND slug = ANY($2)`,
+        [face, slugs],
       );
     }
   },
