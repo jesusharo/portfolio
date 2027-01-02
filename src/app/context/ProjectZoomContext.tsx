@@ -27,7 +27,11 @@ interface ProjectZoom {
 
 const ProjectZoomContext = createContext<ProjectZoom>({ openFrom: () => {}, closeTo: () => {}, covered: false, closing: null, shrinkTo: () => {} });
 
-const isProject = (path: string) => /^\/(projects|cases)\/.+/.test(path);
+/** The resume opens from its square like the projects, but its page is always there and has the color of the site. */
+const RESUME = '/about';
+const SITE_COLOR = '#1c1c1c';
+/** Pages that grow out of a square of the cube. */
+const fromSquare = (path: string) => path === RESUME || /^\/(projects|cases)\/.+/.test(path);
 const isHome = (path: string) => /^\/(projects|cases)?\/?$/.test(path);
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -77,7 +81,7 @@ export function ProjectZoomProvider({ children }: { children: ReactNode }) {
   const [closing, setClosing] = useState<string | null>(null);
   // The screen is covered and waits for the project page to appear behind.
   const [covered, setCovered] = useState(false);
-  const pageColor = useRef('#1c1c1c');
+  const pageColor = useRef(SITE_COLOR);
   // The project page is being covered before leaving it.
   const leaving = useRef(false);
 
@@ -116,7 +120,7 @@ export function ProjectZoomProvider({ children }: { children: ReactNode }) {
   const openFrom = useCallback((tile: HTMLElement, color: string, path: string) => {
     const overlay = overlayRef.current;
     if (!overlay || prefersReducedMotion()) return navigate(path);
-    preloadProjects(path.startsWith('/cases') ? 'case_study' : 'ui_project');
+    if (path !== RESUME) preloadProjects(path.startsWith('/cases') ? 'case_study' : 'ui_project');
     hide();
     const frames = zoomFrames(tile, color);
     const content = copyContent(tile, frames.rect);
@@ -145,11 +149,13 @@ export function ProjectZoomProvider({ children }: { children: ReactNode }) {
 
   // The project page sets its background once its content is there.
   useEffect(() => {
-    if (pageBackground) pageColor.current = pageBackground;
-    if (!covered || !pageBackground) return;
+    const resume = pathname === RESUME;
+    if (resume) pageColor.current = SITE_COLOR;
+    else if (pageBackground) pageColor.current = pageBackground;
+    if (!covered || !(resume || pageBackground)) return;
     const timer = setTimeout(uncover, SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [covered, pageBackground, uncover]);
+  }, [covered, pageBackground, pathname, uncover]);
 
   // Leaving a project for the cube, whichever way: `closeTo`, or the browser's back button, which gives no time to cover the page first.
   const previousPath = useRef(pathname);
@@ -157,15 +163,15 @@ export function ProjectZoomProvider({ children }: { children: ReactNode }) {
     const from = previousPath.current;
     previousPath.current = pathname;
     if (from === pathname) return;
-    if (!isProject(from)) {
+    if (!fromSquare(from)) {
       // Went somewhere else while a square was growing.
-      if (!isProject(pathname) && !closing) hide();
+      if (!fromSquare(pathname) && !closing) hide();
       return;
     }
     const overlay = overlayRef.current;
     // A menu button turns the cube at the same time, so there is no still square to shrink into.
     if (!overlay || !isHome(pathname) || homeVersion !== 'b' || cubeRequest || prefersReducedMotion()) {
-      if (!isProject(pathname)) hide();
+      if (!fromSquare(pathname)) hide();
       return;
     }
     if (!leaving.current) {

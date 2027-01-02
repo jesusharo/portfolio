@@ -170,6 +170,7 @@ export default function CubeView() {
   // the visitor may have moved on to another project before closing.
   useEffect(() => {
     if (!closing || !items.loaded || loading) return;
+    if (closing === '/about' && position.pole !== 'about') return jumpTo({ side: position.side, pole: 'about' });
     const side = PROJECT_FACES.findIndex(face => byFace[face.id].some(project => project.path === closing));
     if (side >= 0 && (position.side !== side || position.pole)) return jumpTo({ side, pole: null });
     const tiles = Array.from(cubeRef.current?.querySelectorAll<HTMLElement>('[data-project]') ?? []);

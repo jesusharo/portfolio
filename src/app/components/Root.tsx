@@ -57,6 +57,16 @@ function RootInner() {
     if (location.pathname === '/game' && homeVersion !== 'b') setHomeVersion('b');
   }, [location.pathname]);
 
+  // In version B the resume closes like the projects, which have their own Escape key.
+  useEffect(() => {
+    if (homeVersion !== 'b' || location.pathname !== '/about' || drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeTo('/');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [homeVersion, location.pathname, drawerOpen, closeTo]);
+
   // Clear background when leaving detail pages
   useEffect(() => {
     if (!isDetailRoute) setPageBackground(null);
@@ -189,7 +199,7 @@ function RootInner() {
         {/* Close (X) — on project detail pages, and on every page of version B, which has no main menu */}
         {(isDetailRoute || (homeVersion === 'b' && !isReviewRoute && location.pathname !== '/' && location.pathname !== '/game')) && (
           <motion.button
-            onClick={() => (isDetailRoute ? closeTo('/') : navigate('/'))}
+            onClick={() => closeTo('/')}
             className={iconBtn}
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}

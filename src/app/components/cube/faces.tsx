@@ -1,5 +1,4 @@
-import { useNavigate } from 'react-router';
-import { FileText, Play } from 'lucide-react';
+import { ExternalLink, FileText, Play } from 'lucide-react';
 import type { LauncherProject } from '../LauncherTile';
 import FaceIcon from './FaceIcon';
 import { faceText, PROJECT_FACES, type FaceId, type ProjectFaceId } from '../../lib/cubeFaces';
@@ -79,14 +78,14 @@ const Logo = ({ name }: { name: keyof typeof LOGOS }) => (
 );
 
 export function AboutFace({ intro }: { intro: HomeIntro }) {
-  const navigate = useNavigate();
+  const { openFrom } = useProjectZoom();
   const { language, t } = useLanguage();
   const links = [
-    { label: localized(intro, 'resume_label', language) || t('resume'), color: intro.resume_color, icon: <FileText strokeWidth={1.5} aria-hidden="true" />, onClick: () => navigate('/about') },
+    { label: localized(intro, 'resume_label', language) || t('resume'), color: intro.resume_color, icon: <FileText strokeWidth={1.5} aria-hidden="true" />, path: '/about' },
     { label: 'LinkedIn', color: '#0a66c2', icon: <Logo name="linkedin" />, href: 'https://www.linkedin.com/in/jharolozano/' },
     { label: 'Behance', color: '#1769ff', icon: <Logo name="behance" />, href: 'https://www.behance.net/haroknow' },
   ];
-  const linkClass = `${STICKER} group min-w-0 cursor-pointer font-semibold [container-type:size] ${BODY_TEXT} ${FOCUS}`;
+  const linkClass = `${STICKER} group relative min-w-0 cursor-pointer font-semibold [container-type:size] ${BODY_TEXT} ${FOCUS}`;
   return (
     <>
       <FaceHeader face="about" title={intro.name || 'Jesús Haro'} tagline={localized(intro, 'role', language)} />
@@ -96,7 +95,7 @@ export function AboutFace({ intro }: { intro: HomeIntro }) {
         </p>
         {/* A row of stickers on large cubes; shorter on small ones, where the text needs the room. */}
         <div className="grid shrink-0 grid-cols-3 gap-[var(--gap)]" style={{ height: 'clamp(44px, calc(var(--cell) * 1.4 - 75px), var(--cell))' }}>
-          {links.map(({ label, color, icon, href, onClick }) => {
+          {links.map(({ label, color, icon, href, path }) => {
             const style = { backgroundColor: color, color: readableTextColor(color) };
             // The logo goes over the name, or beside it when the sticker is short.
             const content = (
@@ -106,8 +105,12 @@ export function AboutFace({ intro }: { intro: HomeIntro }) {
               </span>
             );
             return href
-              ? <a key={label} href={href} target="_blank" rel="noreferrer" draggable={false} className={linkClass} style={style}>{content}</a>
-              : <button key="resume" type="button" onClick={onClick} className={linkClass} style={style}>{content}</button>;
+              ? <a key={label} href={href} target="_blank" rel="noreferrer" draggable={false} className={linkClass} style={style}>
+                  {content}
+                  <ExternalLink strokeWidth={2} aria-hidden="true" className="absolute right-1 top-1 size-[9px] opacity-85 [@container(min-height:52px)]:right-[calc(var(--cell)*0.09)] [@container(min-height:52px)]:top-[calc(var(--cell)*0.09)] [@container(min-height:52px)]:size-[clamp(10px,calc(var(--cell)*0.1),18px)]" />
+                  <span className="sr-only">{t('newTab')}</span>
+                </a>
+              : <button key="resume" type="button" data-project={path} onClick={event => openFrom(event.currentTarget, '#1c1c1c', path!)} className={linkClass} style={style}>{content}</button>;
           })}
         </div>
       </div>
